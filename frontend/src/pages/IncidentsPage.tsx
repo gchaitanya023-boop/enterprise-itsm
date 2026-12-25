@@ -14,7 +14,7 @@ import type { IncidentPage } from '../incident'
 import { useLoad } from '../useLoad'
 
 const states = { open: 'All open', ...statuses }
-const assignments = { me: 'Me', nobody: 'Nobody' }
+const assignments = { me: 'Me', team: 'My team', nobody: 'Nobody' }
 const attentions = { overdue: 'Overdue', escalated: 'Escalated' }
 const sorts = { newest: 'Newest first', due: 'Due first' }
 
@@ -156,7 +156,12 @@ export default function IncidentsPage() {
                       <SlaText incident={incident} />
                     </td>
                     {staff && <td className="px-4 py-3">{incident.requester.full_name}</td>}
-                    <td className="px-4 py-3">{incident.assignee?.full_name ?? 'Nobody yet'}</td>
+                    <td className="px-4 py-3">
+                      {incident.assignee?.full_name ?? 'Nobody yet'}
+                      {incident.team && (
+                        <div className="text-sm text-muted">{incident.team.name}</div>
+                      )}
+                    </td>
                     <td className="px-4 py-3 whitespace-nowrap">{when(incident.created_at)}</td>
                   </tr>
                 ))}

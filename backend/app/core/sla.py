@@ -4,6 +4,7 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import record
+from app.core.notify import managers, notify
 from app.models import Incident, IncidentStatus, User
 
 FINISHED = (IncidentStatus.RESOLVED, IncidentStatus.CLOSED)
@@ -22,6 +23,8 @@ def is_overdue(now: datetime):
 def escalate(db: Session, incident: Incident, actor: User | None, reason: str):
     incident.escalated_at = datetime.now(UTC)
     record(db, actor, "incident.escalated", incident.id, reason=reason)
+    people = [*managers(db), incident.assignee_id]
+    notify(db, people, incident, "Escalated", actor)
 
 
 def escalate_overdue(bind) -> int:

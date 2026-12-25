@@ -4,6 +4,7 @@ import { NavLink, Outlet } from 'react-router'
 import { roleNames } from '../api'
 import { useAuth } from '../auth'
 import { menu } from '../menu'
+import Bell from './Bell'
 
 export default function Layout() {
   const { session, logout } = useAuth()
@@ -53,6 +54,7 @@ export default function Layout() {
             <p className="truncate font-semibold">{user.full_name}</p>
             <p className="text-sm text-muted">{roleNames[user.role]}</p>
           </div>
+          <Bell />
           <button
             onClick={() => void signOut()}
             className="flex items-center gap-2 rounded border border-line px-3 py-2 hover:bg-mist"

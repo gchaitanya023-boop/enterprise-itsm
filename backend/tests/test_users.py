@@ -7,6 +7,7 @@ from app.models import AuditLog, Department, Role
 USERS = "/api/v1/users"
 DEPARTMENTS = "/api/v1/departments"
 AUDIT = "/api/v1/audit-logs"
+TEAMS = "/api/v1/teams"
 NEW_USER = {
     "email": "Meera@Example.com",
     "full_name": "Meera Iyer",
@@ -42,6 +43,10 @@ def last_audit(db):
         ("POST", DEPARTMENTS),
         ("PUT", f"{DEPARTMENTS}/1"),
         ("GET", AUDIT),
+        ("POST", TEAMS),
+        ("PUT", f"{TEAMS}/1"),
+        ("GET", f"{TEAMS}/routes"),
+        ("PUT", f"{TEAMS}/routes"),
     ],
 )
 def test_only_administrators_are_allowed(client, db, method, path):
@@ -95,6 +100,7 @@ def test_update_is_saved_and_audited(admin, db):
         "full_name": "Dev",
         "role": "manager",
         "department_id": department.id,
+        "team_id": None,
         "is_active": True,
     }
     response = admin.put(f"{USERS}/{user.id}", json=body)
@@ -116,6 +122,7 @@ def test_deactivating_signs_the_user_out(admin, db):
         "full_name": "Dev",
         "role": "employee",
         "department_id": None,
+        "team_id": None,
         "is_active": False,
     }
     assert admin.put(f"{USERS}/{user.id}", json=body).status_code == 200
@@ -128,6 +135,7 @@ def test_admin_cannot_lock_themselves_out(admin, boss, change):
         "full_name": "The Boss",
         "role": "admin",
         "department_id": None,
+        "team_id": None,
         "is_active": True,
     }
     response = admin.put(f"{USERS}/{boss.id}", json=body | change)

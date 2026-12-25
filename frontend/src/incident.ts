@@ -1,4 +1,4 @@
-import type { Role } from './api'
+import type { Named, Role } from './api'
 import type { Sla } from './sla'
 
 // The words and types that every incident screen shares.
@@ -47,6 +47,7 @@ export type Incident = {
   status: Status
   requester: Person
   assignee: Person | null
+  team: Named | null
   created_at: string
   sla: Sla
   resolve_due_at: string

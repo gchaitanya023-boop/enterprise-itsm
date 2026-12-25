@@ -29,6 +29,7 @@ FullName = Annotated[
 ]
 NewPassword = Annotated[str, Field(min_length=12, max_length=128)]
 DepartmentId = Annotated[int, Field(ge=1, le=MAX_ID)]
+TeamId = Annotated[int, Field(ge=1, le=MAX_ID)]
 
 
 class LoginRequest(BaseModel):
@@ -49,6 +50,7 @@ class UserOut(BaseModel):
 
 
 class UserDetail(UserOut):
+    team_id: int | None
     is_active: bool
 
 
@@ -64,12 +66,14 @@ class UserCreate(BaseModel):
     password: NewPassword
     role: Role
     department_id: DepartmentId | None
+    team_id: TeamId | None = None
 
 
 class UserUpdate(BaseModel):
     full_name: FullName
     role: Role
     department_id: DepartmentId | None
+    team_id: TeamId | None
     is_active: bool
 
 

@@ -2,17 +2,23 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, explain } from '../api'
-import type { Department, UserDetail } from '../api'
+import type { Department, Team, UserDetail } from '../api'
 import LoadState from '../components/LoadState'
 import { input, primaryButton, secondaryButton } from '../components/styles'
 import UserFields from '../components/UserFields'
 import type { UserValues } from '../components/UserFields'
 import { useLoad } from '../useLoad'
 
-const loadDepartments = async () => (await api.get<Department[]>('/departments')).data
+const loadChoices = async () => {
+  const [departments, teams] = await Promise.all([
+    api.get<Department[]>('/departments'),
+    api.get<Team[]>('/teams'),
+  ])
+  return { departments: departments.data, teams: teams.data }
+}
 
 export default function NewUserPage() {
-  const { data: departments, error: loadError, reload } = useLoad(loadDepartments)
+  const { data: choices, error: loadError, reload } = useLoad(loadChoices)
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -20,11 +26,12 @@ export default function NewUserPage() {
     full_name: '',
     role: 'employee',
     department_id: null,
+    team_id: null,
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (!departments) return <LoadState error={loadError} retry={reload} />
+  if (!choices) return <LoadState error={loadError} retry={reload} />
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -55,7 +62,7 @@ export default function NewUserPage() {
             className={`${input} mt-1`}
           />
         </label>
-        <UserFields values={values} onChange={setValues} departments={departments} />
+        <UserFields values={values} onChange={setValues} {...choices} />
         <div>
           <label className="block font-semibold">
             First password

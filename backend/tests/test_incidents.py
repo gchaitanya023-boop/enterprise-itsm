@@ -43,6 +43,7 @@ def update(session, incident, **changes):
     """Send the incident back with some fields changed."""
     body = {key: incident[key] for key in ("version", "category", "priority", "status")}
     body["assignee_id"] = incident["assignee"] and incident["assignee"]["id"]
+    body["team_id"] = incident["team"] and incident["team"]["id"]
     return session.put(f"{INCIDENTS}/{incident['id']}", json=body | changes)
 
 

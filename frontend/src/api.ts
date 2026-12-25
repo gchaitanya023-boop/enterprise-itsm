@@ -10,9 +10,11 @@ export type User = {
   department_id: number | null
 }
 
-export type UserDetail = User & { is_active: boolean }
+export type UserDetail = User & { is_active: boolean; team_id: number | null }
 export type UserPage = { items: UserDetail[]; total: number; page_size: number }
-export type Department = { id: number; name: string }
+export type Named = { id: number; name: string }
+export type Department = Named
+export type Team = Named
 
 export const roleNames: Record<Role, string> = {
   employee: 'Employee',

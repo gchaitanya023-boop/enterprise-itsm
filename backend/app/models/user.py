@@ -36,6 +36,10 @@ class User(Base):
     department_id: Mapped[int | None] = mapped_column(
         ForeignKey("departments.id", ondelete="RESTRICT"), index=True
     )
+    # Only IT staff belong to a support team.
+    team_id: Mapped[int | None] = mapped_column(
+        ForeignKey("teams.id", ondelete="RESTRICT"), index=True
+    )
     # Raised by a password reset. Logins made with an older number stop working.
     session_version: Mapped[int] = mapped_column(server_default=text("1"))
     is_active: Mapped[bool] = mapped_column(server_default=text("true"))

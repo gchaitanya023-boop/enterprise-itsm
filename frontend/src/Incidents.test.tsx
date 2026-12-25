@@ -19,6 +19,7 @@ const incident = {
   status: 'new',
   requester: { id: 9, full_name: 'Ravi Kumar' },
   assignee: null,
+  team: { id: 3, name: 'Network Team' },
   resolution: null,
   version: 1,
   created_at: '2026-12-25T10:00:00Z',
@@ -85,6 +86,7 @@ test('an agent assigns and resolves an incident', async () => {
       priority: 'high',
       status: 'resolved',
       assignee_id: 1,
+      team_id: 3,
       resolution: 'Renewed the certificate',
     }),
   )

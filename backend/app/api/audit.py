@@ -23,6 +23,7 @@ class Kind(StrEnum):
     USERS = "users"
     DEPARTMENTS = "departments"
     INCIDENTS = "incidents"
+    TEAMS = "teams"
 
 
 FILTERS = {
@@ -30,6 +31,7 @@ FILTERS = {
     Kind.USERS: AuditLog.action.startswith("user."),
     Kind.DEPARTMENTS: AuditLog.action.startswith("department."),
     Kind.INCIDENTS: AuditLog.action.startswith("incident."),
+    Kind.TEAMS: AuditLog.action.startswith("team."),
 }
 
 

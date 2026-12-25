@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, explain } from '../api'
+import type { Team } from '../api'
 import { categories, priorities, statuses } from '../incident'
 import type { IncidentDetail, Person, Status } from '../incident'
 import Select from './Select'
 import { input, primaryButton } from './styles'
 
-type Props = { incident: IncidentDetail; people: Person[]; onSaved: () => void }
+type Props = { incident: IncidentDetail; people: Person[]; teams: Team[]; onSaved: () => void }
 
 /** Where IT staff assign, prioritise and resolve an open incident. */
-export default function StaffPanel({ incident, people, onSaved }: Props) {
+export default function StaffPanel({ incident, people, teams, onSaved }: Props) {
   const [assignee, setAssignee] = useState(String(incident.assignee?.id ?? ''))
+  const [team, setTeam] = useState(String(incident.team?.id ?? ''))
   const [priority, setPriority] = useState(incident.priority)
   const [category, setCategory] = useState(incident.category)
   const [status, setStatus] = useState<Status>(incident.status)
@@ -41,6 +43,7 @@ export default function StaffPanel({ incident, people, onSaved }: Props) {
         priority,
         status,
         assignee_id: Number(assignee) || null,
+        team_id: Number(team) || null,
         resolution: status === 'resolved' ? resolution : null,
       })
       onSaved()
@@ -56,6 +59,13 @@ export default function StaffPanel({ incident, people, onSaved }: Props) {
       className="space-y-4 border border-line bg-white p-5"
     >
       <h2 className="text-xl">Work on this incident</h2>
+      <Select
+        label="Support team"
+        blank="None"
+        value={team}
+        options={Object.fromEntries(teams.map(({ id, name }) => [String(id), name]))}
+        onChange={setTeam}
+      />
       <Select
         label="Assigned to"
         blank="Nobody yet"

@@ -1,18 +1,29 @@
 import { roleNames } from '../api'
-import type { Department, Role } from '../api'
+import type { Department, Role, Team } from '../api'
 import { input } from './styles'
 
-export type UserValues = { full_name: string; role: Role; department_id: number | null }
+export type UserValues = {
+  full_name: string
+  role: Role
+  department_id: number | null
+  team_id: number | null
+}
 
 type Props = {
   values: UserValues
   onChange: (values: UserValues) => void
   departments: Department[]
+  teams: Team[]
   roleLocked?: boolean
 }
 
 /** The fields shared by "Add user" and "Edit user". */
-export default function UserFields({ values, onChange, departments, roleLocked }: Props) {
+export default function UserFields(props: Props) {
+  const { values, onChange, departments, teams, roleLocked } = props
+  // Employees do not belong to a support team.
+  const changeRole = (role: Role) =>
+    onChange({ ...values, role, team_id: role === 'employee' ? null : values.team_id })
+
   return (
     <>
       <label className="block font-semibold">
@@ -30,7 +41,7 @@ export default function UserFields({ values, onChange, departments, roleLocked }
         <select
           value={values.role}
           disabled={roleLocked}
-          onChange={(event) => onChange({ ...values, role: event.target.value as Role })}
+          onChange={(event) => changeRole(event.target.value as Role)}
           className={`${input} mt-1`}
         >
           {Object.entries(roleNames).map(([role, name]) => (
@@ -57,6 +68,25 @@ export default function UserFields({ values, onChange, departments, roleLocked }
           ))}
         </select>
       </label>
+      {values.role !== 'employee' && (
+        <label className="block font-semibold">
+          Support team
+          <select
+            value={values.team_id ?? ''}
+            onChange={(event) =>
+              onChange({ ...values, team_id: Number(event.target.value) || null })
+            }
+            className={`${input} mt-1`}
+          >
+            <option value="">No team</option>
+            {teams.map((team) => (
+              <option key={team.id} value={team.id}>
+                {team.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </>
   )
 }
