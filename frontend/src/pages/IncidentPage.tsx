@@ -6,7 +6,9 @@ import { actionNames, describe } from '../changes'
 import { PriorityBadge, StatusText } from '../components/Badges'
 import Comments from '../components/Comments'
 import Confirmation from '../components/Confirmation'
+import Escalate from '../components/Escalate'
 import LoadState from '../components/LoadState'
+import SlaText from '../components/SlaText'
 import StaffPanel from '../components/StaffPanel'
 import { categories, impacts, isStaff, urgencies, when } from '../incident'
 import type { IncidentDetail, Person } from '../incident'
@@ -32,6 +34,13 @@ export default function IncidentPage() {
   const facts = [
     ['Raised by', incident.requester.full_name],
     ['Raised', when(incident.created_at)],
+    [
+      'IT to respond by',
+      incident.responded_at
+        ? `Responded ${incident.response_missed ? 'late' : 'in time'}`
+        : when(incident.response_due_at),
+    ],
+    ['IT to resolve by', when(incident.resolve_due_at)],
     ['Assigned to', incident.assignee?.full_name ?? 'Nobody yet'],
     ['Category', categories[incident.category]],
     ['Affected', impacts[incident.impact]],
@@ -42,9 +51,11 @@ export default function IncidentPage() {
     <div className="max-w-6xl p-6 sm:p-10">
       <p className="text-muted">{incident.number}</p>
       <h1 className="text-3xl break-words">{incident.title}</h1>
-      <p className="mt-3 flex items-center gap-4">
+      <p className="mt-3 flex flex-wrap items-center gap-4">
         <PriorityBadge priority={incident.priority} />
         <StatusText status={incident.status} />
+        <SlaText incident={incident} />
+        {incident.escalated_at && <strong className="text-danger">Escalated</strong>}
       </p>
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_20rem]">
@@ -91,6 +102,9 @@ export default function IncidentPage() {
               people={people}
               onSaved={reload}
             />
+          )}
+          {staff && open && !incident.escalated_at && (
+            <Escalate incident={incident} onSaved={reload} />
           )}
           {incident.status === 'resolved' && (
             <Confirmation incident={incident} onSaved={reload} />

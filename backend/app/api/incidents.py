@@ -1,4 +1,5 @@
 import re
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated
 
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import CurrentUser, DbSession, RecordId, require_roles
 from app.core.audit import record
+from app.core.sla import FINISHED, escalate, is_open, is_overdue
 from app.models import (
     STAFF,
     AuditLog,
@@ -29,11 +31,10 @@ from app.schemas.incident import (
     IncidentPage,
     IncidentUpdate,
     Person,
-    Reopen,
+    Reason,
 )
 
 PAGE_SIZE = 20
-FINISHED = (IncidentStatus.RESOLVED, IncidentStatus.CLOSED)
 
 # Priority = impact + urgency. Only a company-wide stop is critical.
 PRIORITY_SCALE = (
@@ -62,6 +63,16 @@ class State(StrEnum):
 class Assigned(StrEnum):
     ME = "me"
     NOBODY = "nobody"
+
+
+class Attention(StrEnum):
+    OVERDUE = "overdue"
+    ESCALATED = "escalated"
+
+
+class Sort(StrEnum):
+    NEWEST = "newest"
+    DUE = "due"
 
 
 def work_out_priority(impact: Impact, urgency: Urgency) -> Priority:
@@ -124,6 +135,8 @@ def list_incidents(
     state: State | None = None,
     priority: Priority | None = None,
     assigned: Assigned | None = None,
+    attention: Attention | None = None,
+    sort: Sort = Sort.NEWEST,
     page: Annotated[int, Query(ge=1, le=100_000)] = 1,
 ):
     query = select(Incident)
@@ -137,7 +150,7 @@ def list_incidents(
             matches = matches | (Incident.id == int(number[1]))
         query = query.where(matches)
     if state == State.OPEN:
-        query = query.where(Incident.status.not_in(FINISHED))
+        query = query.where(is_open())
     elif state is not None:
         query = query.where(Incident.status == state)
     if priority is not None:
@@ -146,11 +159,18 @@ def list_incidents(
         query = query.where(Incident.assignee_id == user.id)
     elif assigned == Assigned.NOBODY:
         query = query.where(Incident.assignee_id.is_(None))
+    if attention == Attention.OVERDUE:
+        query = query.where(is_overdue(datetime.now(UTC)))
+    elif attention == Attention.ESCALATED:
+        query = query.where(is_open(), Incident.escalated_at.is_not(None))
 
     total = db.scalar(select(func.count()).select_from(query.subquery()))
+    order = [Incident.id.desc()]
+    if sort == Sort.DUE:
+        order.insert(0, Incident.resolve_due_at)
     items = db.scalars(
         query.options(selectinload(Incident.requester), selectinload(Incident.assignee))
-        .order_by(Incident.id.desc())
+        .order_by(*order)
         .limit(PAGE_SIZE)
         .offset((page - 1) * PAGE_SIZE)
     ).all()
@@ -164,7 +184,10 @@ def raise_incident(body: IncidentCreate, db: DbSession, user: CurrentUser):
         priority=work_out_priority(body.impact, body.urgency),
         status=IncidentStatus.NEW,
         requester_id=user.id,
+        created_at=datetime.now(UTC),
+        paused_seconds=0,
     )
+    incident.set_deadlines()
     db.add(incident)
     db.flush()
     record(db, user, "incident.created", incident.id, priority=incident.priority)
@@ -207,6 +230,7 @@ def update_incident(
     if body.status == IncidentStatus.RESOLVED and body.resolution is None:
         raise HTTPException(400, "Describe how the incident was resolved")
 
+    now = datetime.now(UTC)
     changes = {}
     for field in ("category", "priority", "status"):
         old, new = getattr(incident, field), getattr(body, field)
@@ -230,9 +254,17 @@ def update_incident(
         incident.assignee = new_assignee
 
     if changes:
+        if incident.on_hold_since and incident.status != IncidentStatus.ON_HOLD:
+            incident.add_pause(incident.on_hold_since, now)
+            incident.on_hold_since = None
+        elif incident.status == IncidentStatus.ON_HOLD and not incident.on_hold_since:
+            incident.on_hold_since = now
+        if incident.responded_at is None and body.assignee_id is not None:
+            incident.responded_at = now  # someone has taken it
         if incident.status == IncidentStatus.RESOLVED:
             incident.resolution = body.resolution
-            incident.resolved_at = func.now()
+            incident.resolved_at = now
+        incident.set_deadlines()
         incident.version += 1
         record(db, user, "incident.updated", incident.id, changes=changes)
         db.commit()
@@ -271,7 +303,7 @@ def close_incident(incident_id: RecordId, db: DbSession, user: CurrentUser):
     incident = find_incident(db, incident_id, user, lock=True)
     require_resolved(incident)
     incident.status = IncidentStatus.CLOSED
-    incident.closed_at = func.now()
+    incident.closed_at = datetime.now(UTC)
     incident.version += 1
     record(db, user, "incident.closed", incident.id)
     db.commit()
@@ -280,7 +312,7 @@ def close_incident(incident_id: RecordId, db: DbSession, user: CurrentUser):
 
 @router.post("/{incident_id}/reopen", response_model=IncidentDetail)
 def reopen_incident(
-    incident_id: RecordId, body: Reopen, db: DbSession, user: CurrentUser
+    incident_id: RecordId, body: Reason, db: DbSession, user: CurrentUser
 ):
     incident = find_incident(db, incident_id, user, lock=True)
     require_resolved(incident)
@@ -292,11 +324,33 @@ def reopen_incident(
         earlier_resolution=incident.resolution,
     )
     incident.status = IncidentStatus.IN_PROGRESS
+    # The time that it was thought to be fixed does not count against IT.
+    incident.add_pause(incident.resolved_at, datetime.now(UTC))
+    incident.set_deadlines()
     incident.resolution = None
     incident.resolved_at = None
+    incident.escalated_at = None
     incident.version += 1
     db.add(
         IncidentComment(incident_id=incident.id, author_id=user.id, body=body.reason)
     )
+    db.commit()
+    return details_of(db, incident, user)
+
+
+@router.post(
+    "/{incident_id}/escalate",
+    response_model=IncidentDetail,
+    dependencies=[staff_only],
+)
+def escalate_incident(
+    incident_id: RecordId, body: Reason, db: DbSession, user: CurrentUser
+):
+    incident = find_incident(db, incident_id, user, lock=True)
+    if incident.status in FINISHED:
+        raise HTTPException(400, "Only an open incident can be escalated")
+    if incident.escalated_at:
+        raise HTTPException(400, "This incident is already escalated")
+    escalate(db, incident, user, body.reason)
     db.commit()
     return details_of(db, incident, user)

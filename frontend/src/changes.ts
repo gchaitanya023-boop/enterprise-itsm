@@ -45,6 +45,7 @@ export const actionNames: Record<string, string> = {
   'department.renamed': 'Renamed department',
   'incident.created': 'Raised incident',
   'incident.updated': 'Changed incident',
+  'incident.escalated': 'Escalated incident',
   'incident.closed': 'Closed incident',
   'incident.reopened': 'Reopened incident',
 }

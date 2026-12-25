@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     # Signs login tokens. There is no default, so the app cannot run without one.
     jwt_secret: str = Field(min_length=32)
     login_minutes: int = 60
+    # Days on the dashboard start at midnight in this time zone.
+    timezone: str = "Asia/Kolkata"
     cookie_secure: bool = False  # set to true once the site uses HTTPS
 
 
