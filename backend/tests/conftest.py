@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -6,7 +7,11 @@ from alembic.config import Config
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from app.database.session import url
+# Set before the app is imported. These override .env while testing.
+os.environ["JWT_SECRET"] = "for-automated-tests-only-not-a-real-secret"
+os.environ["COOKIE_SECURE"] = "false"
+
+from app.database.session import url  # noqa: E402
 
 TEST_DB = "itsm_test"
 

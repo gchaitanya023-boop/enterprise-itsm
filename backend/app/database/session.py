@@ -1,4 +1,5 @@
 from sqlalchemy import URL, create_engine
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
 
@@ -11,3 +12,9 @@ url = URL.create(
     database=settings.postgres_db,
 )
 engine = create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 3})
+
+
+def get_db():
+    """Give each request its own session. Unsaved changes are rolled back."""
+    with Session(engine) as session:
+        yield session
