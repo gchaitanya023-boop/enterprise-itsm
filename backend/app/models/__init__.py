@@ -9,6 +9,7 @@ from app.models.incident import (
     IncidentComment,
     IncidentStatus,
     Priority,
+    Sla,
     Urgency,
 )
 from app.models.user import STAFF, Role, User
@@ -24,6 +25,7 @@ __all__ = [
     "IncidentStatus",
     "Priority",
     "Role",
+    "Sla",
     "Urgency",
     "User",
 ]

@@ -1,12 +1,14 @@
-import { Activity, Building2, LayoutDashboard, ScrollText, TriangleAlert, Users } from 'lucide-react'
+import { Activity, Building2, Gauge, House, ScrollText, TriangleAlert, Users } from 'lucide-react'
 import type { Role } from './api'
 
 const everyone: Role[] = ['employee', 'agent', 'manager', 'admin']
 export const adminOnly: Role[] = ['admin']
+export const staffOnly: Role[] = ['agent', 'manager', 'admin']
 
 // Hiding a link is only for convenience. The backend enforces the real permission.
 export const menu = [
-  { to: '/', label: 'Home', icon: LayoutDashboard, roles: everyone },
+  { to: '/', label: 'Home', icon: House, roles: everyone },
+  { to: '/dashboard', label: 'Dashboard', icon: Gauge, roles: staffOnly },
   { to: '/incidents', label: 'Incidents', icon: TriangleAlert, roles: everyone },
   { to: '/users', label: 'Users', icon: Users, roles: adminOnly },
   { to: '/departments', label: 'Departments', icon: Building2, roles: adminOnly },

@@ -1,14 +1,41 @@
+import asyncio
 import logging
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import audit, auth, departments, incidents, users
+from app.api import audit, auth, dashboard, departments, incidents, users
+from app.core.sla import escalate_overdue
 from app.database.session import engine
 
-app = FastAPI(title="Enterprise ITSM API", version="0.1.0")
-for module in (auth, users, departments, incidents, audit):
+ESCALATION_SECONDS = 60
+
+
+async def keep_escalating():
+    """Look for overdue incidents every minute, for as long as the API runs."""
+    while True:
+        try:
+            await run_in_threadpool(escalate_overdue, engine)
+        except Exception:
+            # For example, the database is restarting. Try again next time.
+            logging.exception("Could not check for overdue incidents")
+        await asyncio.sleep(ESCALATION_SECONDS)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    task = asyncio.create_task(keep_escalating())
+    yield
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
+
+
+app = FastAPI(title="Enterprise ITSM API", version="0.1.0", lifespan=lifespan)
+for module in (auth, users, departments, incidents, dashboard, audit):
     app.include_router(module.router, prefix="/api/v1")
 
 

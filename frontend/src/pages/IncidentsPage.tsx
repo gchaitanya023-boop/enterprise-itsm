@@ -7,6 +7,7 @@ import { PriorityBadge, StatusText } from '../components/Badges'
 import LoadState from '../components/LoadState'
 import Pager from '../components/Pager'
 import Select from '../components/Select'
+import SlaText from '../components/SlaText'
 import { input, link, primaryButton, secondaryButton } from '../components/styles'
 import { isStaff, priorities, statuses, when } from '../incident'
 import type { IncidentPage } from '../incident'
@@ -14,6 +15,8 @@ import { useLoad } from '../useLoad'
 
 const states = { open: 'All open', ...statuses }
 const assignments = { me: 'Me', nobody: 'Nobody' }
+const attentions = { overdue: 'Overdue', escalated: 'Escalated' }
+const sorts = { newest: 'Newest first', due: 'Due first' }
 
 export default function IncidentsPage() {
   const { session } = useAuth()
@@ -81,13 +84,28 @@ export default function IncidentsPage() {
           onChange={(value) => change('priority', value)}
         />
         {staff && (
-          <Select
-            label="Assigned to"
-            blank="Anyone"
-            value={(params.get('assigned') ?? '') as keyof typeof assignments}
-            options={assignments}
-            onChange={(value) => change('assigned', value)}
-          />
+          <>
+            <Select
+              label="Assigned to"
+              blank="Anyone"
+              value={(params.get('assigned') ?? '') as keyof typeof assignments}
+              options={assignments}
+              onChange={(value) => change('assigned', value)}
+            />
+            <Select
+              label="Needs attention"
+              blank="All"
+              value={(params.get('attention') ?? '') as keyof typeof attentions}
+              options={attentions}
+              onChange={(value) => change('attention', value)}
+            />
+            <Select
+              label="Sort by"
+              value={(params.get('sort') ?? 'newest') as keyof typeof sorts}
+              options={sorts}
+              onChange={(value) => change('sort', value)}
+            />
+          </>
         )}
       </div>
 
@@ -102,12 +120,13 @@ export default function IncidentsPage() {
       ) : (
         <>
           <div className="mt-6 overflow-x-auto border border-line bg-white">
-            <table className="w-full min-w-4xl text-left">
+            <table className="w-full min-w-5xl text-left">
               <thead className="border-b border-line text-muted">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Incident</th>
                   <th className="px-4 py-3 font-semibold">Priority</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Time limit</th>
                   {staff && <th className="px-4 py-3 font-semibold">Raised by</th>}
                   <th className="px-4 py-3 font-semibold">Assigned to</th>
                   <th className="px-4 py-3 font-semibold">Raised</th>
@@ -120,13 +139,21 @@ export default function IncidentsPage() {
                       <Link to={`/incidents/${incident.id}`} className={link}>
                         {incident.title}
                       </Link>
-                      <div className="text-sm text-muted">{incident.number}</div>
+                      <div className="text-sm text-muted">
+                        {incident.number}
+                        {incident.escalated_at && (
+                          <strong className="ml-2 text-danger">Escalated</strong>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <PriorityBadge priority={incident.priority} />
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <StatusText status={incident.status} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <SlaText incident={incident} />
                     </td>
                     {staff && <td className="px-4 py-3">{incident.requester.full_name}</td>}
                     <td className="px-4 py-3">{incident.assignee?.full_name ?? 'Nobody yet'}</td>

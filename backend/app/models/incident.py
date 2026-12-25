@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, func, text
@@ -48,6 +48,31 @@ class IncidentStatus(StrEnum):
     CLOSED = "closed"
 
 
+# The service level agreement (SLA): how quickly IT promises to act. The clock
+# runs day and night, and stops while an incident is on hold.
+RESPONSE_TIME = {
+    Priority.LOW: timedelta(hours=8),
+    Priority.MEDIUM: timedelta(hours=4),
+    Priority.HIGH: timedelta(hours=1),
+    Priority.CRITICAL: timedelta(minutes=15),
+}
+RESOLVE_TIME = {
+    Priority.LOW: timedelta(hours=72),
+    Priority.MEDIUM: timedelta(hours=24),
+    Priority.HIGH: timedelta(hours=8),
+    Priority.CRITICAL: timedelta(hours=4),
+}
+
+
+class Sla(StrEnum):
+    ON_TRACK = "on_track"
+    AT_RISK = "at_risk"  # less than a quarter of the time is left
+    PAUSED = "paused"
+    OVERDUE = "overdue"
+    MET = "met"
+    MISSED = "missed"
+
+
 def one_of(column: str, values: type[StrEnum]) -> CheckConstraint:
     """The database accepts only the values listed in the enum."""
     allowed = ", ".join(f"'{value}'" for value in values)
@@ -92,12 +117,52 @@ class Incident(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    response_due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolve_due_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), index=True
+    )
+    on_hold_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    paused_seconds: Mapped[int] = mapped_column(server_default=text("0"))
+    escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     requester: Mapped[User] = relationship(foreign_keys=[requester_id])
     assignee: Mapped[User | None] = relationship(foreign_keys=[assignee_id])
 
     @property
     def number(self) -> str:
         return f"INC-{self.id:05}"
+
+    def set_deadlines(self):
+        """Call after the priority or the paused time changes."""
+        self.response_due_at = self.created_at + RESPONSE_TIME[self.priority]
+        self.resolve_due_at = (
+            self.created_at
+            + RESOLVE_TIME[self.priority]
+            + timedelta(seconds=self.paused_seconds)
+        )
+
+    def add_pause(self, since: datetime, until: datetime):
+        """Time that does not count towards the SLA."""
+        self.paused_seconds += max(0, int((until - since).total_seconds()))
+
+    @property
+    def sla(self) -> Sla:
+        now = datetime.now(UTC)
+        late = (self.resolved_at or self.on_hold_since or now) > self.resolve_due_at
+        if self.resolved_at:
+            return Sla.MISSED if late else Sla.MET
+        if late:
+            return Sla.OVERDUE
+        if self.on_hold_since:
+            return Sla.PAUSED
+        if self.resolve_due_at - now < RESOLVE_TIME[self.priority] / 4:
+            return Sla.AT_RISK
+        return Sla.ON_TRACK
+
+    @property
+    def response_missed(self) -> bool:
+        return (self.responded_at or datetime.now(UTC)) > self.response_due_at
 
 
 class IncidentComment(Base):

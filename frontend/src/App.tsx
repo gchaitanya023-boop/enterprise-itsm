@@ -3,8 +3,9 @@ import { AuthProvider } from './auth'
 import Guard from './components/Guard'
 import Layout from './components/Layout'
 import Message from './components/Message'
-import { adminOnly } from './menu'
+import { adminOnly, staffOnly } from './menu'
 import AuditPage from './pages/AuditPage'
+import DashboardPage from './pages/DashboardPage'
 import DepartmentsPage from './pages/DepartmentsPage'
 import EditUserPage from './pages/EditUserPage'
 import HomePage from './pages/HomePage'
@@ -28,6 +29,9 @@ export default function App() {
               <Route path="incidents" element={<IncidentsPage />} />
               <Route path="incidents/new" element={<NewIncidentPage />} />
               <Route path="incidents/:id" element={<IncidentPage />} />
+              <Route element={<Guard roles={staffOnly} />}>
+                <Route path="dashboard" element={<DashboardPage />} />
+              </Route>
               <Route element={<Guard roles={adminOnly} />}>
                 <Route path="users" element={<UsersPage />} />
                 <Route path="users/new" element={<NewUserPage />} />

@@ -1,4 +1,5 @@
 import type { Role } from './api'
+import type { Sla } from './sla'
 
 // The words and types that every incident screen shares.
 
@@ -47,6 +48,9 @@ export type Incident = {
   requester: Person
   assignee: Person | null
   created_at: string
+  sla: Sla
+  resolve_due_at: string
+  escalated_at: string | null
 }
 
 export type IncidentDetail = Incident & {
@@ -55,6 +59,9 @@ export type IncidentDetail = Incident & {
   urgency: Urgency
   resolution: string | null
   version: number
+  response_due_at: string
+  responded_at: string | null
+  response_missed: boolean
   comments: {
     id: number
     author: Person

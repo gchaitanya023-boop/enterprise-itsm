@@ -22,6 +22,12 @@ const incident = {
   resolution: null,
   version: 1,
   created_at: '2026-12-25T10:00:00Z',
+  sla: 'overdue',
+  resolve_due_at: '2026-12-25T18:00:00Z',
+  response_due_at: '2026-12-25T11:00:00Z',
+  responded_at: null,
+  response_missed: true,
+  escalated_at: null,
   comments: [],
   history: [],
 }
@@ -61,6 +67,7 @@ test('the list shows incidents', async () => {
   open('/incidents', { ...employee, '/incidents': page })
   expect(await screen.findByRole('link', { name: incident.title })).toBeTruthy()
   expect(screen.getByRole('heading', { name: 'My incidents' })).toBeTruthy()
+  expect(screen.getByText(/^Overdue by/)).toBeTruthy()
   expect(screen.queryByLabelText('Assigned to')).toBeNull()
 })
 
@@ -117,5 +124,17 @@ test('an employee reopens a resolved incident', async () => {
   press('Reopen incident')
   await waitFor(() =>
     expect(post).toHaveBeenCalledWith('/incidents/5/reopen', { reason: 'It broke again' }),
+  )
+})
+
+test('an agent escalates an incident', async () => {
+  const { post } = open('/incidents/5', { ...agent, '/incidents/5/escalate': {} })
+  await screen.findByText('Work on this incident')
+  type('Why does this need attention?', 'The director is waiting')
+  press('Escalate incident')
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/incidents/5/escalate', {
+      reason: 'The director is waiting',
+    }),
   )
 })

@@ -3,7 +3,7 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.models import Category, Impact, IncidentStatus, Priority, Urgency
+from app.models import Category, Impact, IncidentStatus, Priority, Sla, Urgency
 from app.schemas.user import MAX_ID
 
 Title = Annotated[
@@ -45,7 +45,7 @@ class CommentCreate(BaseModel):
     is_internal: bool = False
 
 
-class Reopen(BaseModel):
+class Reason(BaseModel):
     reason: LongText
 
 
@@ -68,6 +68,9 @@ class IncidentOut(BaseModel):
     requester: Person
     assignee: Person | None
     created_at: datetime
+    sla: Sla
+    resolve_due_at: datetime
+    escalated_at: datetime | None
 
 
 class IncidentPage(BaseModel):
@@ -103,6 +106,9 @@ class IncidentFull(IncidentOut):
     updated_at: datetime
     resolved_at: datetime | None
     closed_at: datetime | None
+    response_due_at: datetime
+    responded_at: datetime | None
+    response_missed: bool
 
 
 class IncidentDetail(IncidentFull):
