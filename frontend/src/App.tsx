@@ -15,6 +15,7 @@ import LoginPage from './pages/LoginPage'
 import NewIncidentPage from './pages/NewIncidentPage'
 import NewUserPage from './pages/NewUserPage'
 import StatusPage from './pages/StatusPage'
+import TeamsPage from './pages/TeamsPage'
 import UsersPage from './pages/UsersPage'
 
 export default function App() {
@@ -37,6 +38,7 @@ export default function App() {
                 <Route path="users/new" element={<NewUserPage />} />
                 <Route path="users/:id" element={<EditUserPage />} />
                 <Route path="departments" element={<DepartmentsPage />} />
+                <Route path="teams" element={<TeamsPage />} />
                 <Route path="audit-log" element={<AuditPage />} />
                 <Route path="system-status" element={<StatusPage />} />
               </Route>

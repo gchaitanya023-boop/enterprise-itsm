@@ -14,11 +14,13 @@ from app.core.security import hash_password
 from app.database.session import engine
 from app.models import (
     AuditLog,
+    CategoryRoute,
     Department,
     Incident,
     IncidentComment,
     IncidentStatus,
     Role,
+    Team,
     User,
 )
 from app.models.incident import RESOLVE_TIME, RESPONSE_TIME, work_out_priority
@@ -36,6 +38,13 @@ PEOPLE = [
     ("Imran Khan", Role.EMPLOYEE, "Sales"),
     ("Anita Desai", Role.EMPLOYEE, "Finance"),
     ("David Paul", Role.EMPLOYEE, "Sales"),
+]
+
+# Team, its agent, and the categories it looks after.
+TEAMS = [
+    ("Network Team", "Priya Nair", ["network"]),
+    ("Service Desk", "Arjun Mehta", ["hardware", "software", "other"]),
+    ("Identity and Email", "Sara Thomas", ["access", "email"]),
 ]
 
 # Problem, category, impact, urgency, what happened, how it was fixed.
@@ -127,18 +136,31 @@ def email_of(name: str) -> str:
     return name.lower().replace(" ", ".") + "@demo.example.com"
 
 
+def team_of(db: Session, person: str) -> int | None:
+    for team, agent, _ in TEAMS:
+        if agent == person:
+            return db.scalar(
+                select(Team.id).where(func.lower(Team.name) == team.lower())
+            )
+    return None
+
+
 def add_demo_data(db: Session, password: str) -> int:
     if not 12 <= len(password) <= 128:
         raise ValueError("The password must have 12 to 128 characters")
     if db.scalar(select(User).where(User.email == email_of(PEOPLE[0][0]))):
         raise ValueError("The demo data has already been added")
 
+    add_teams(db)
     people = add_people(db, password)
-    staff = [user for user in people if user.role == Role.AGENT]
+    agents = {user.team_id: user for user in people if user.role == Role.AGENT}
+    routes = {
+        route.category: route.team_id for route in db.scalars(select(CategoryRoute))
+    }
     employees = [user for user in people if user.role == Role.EMPLOYEE]
 
     # The same "random" choices every time, so each demo looks alike.
-    chance = random.Random(1)
+    chance = random.Random(14)
     now = datetime.now(UTC)
     hours_ago = [chance.uniform(110, 13 * 24) for _ in range(FINISHED_INCIDENTS)]
     hours_ago += [chance.uniform(0.2, 14) for _ in range(OPEN_INCIDENTS)]
@@ -151,12 +173,27 @@ def add_demo_data(db: Session, password: str) -> int:
             now,
             created=now - timedelta(hours=hours),
             requester=chance.choice(employees),
-            agent=chance.choice(staff),
+            agents=agents,
+            routes=routes,
             finished=hours > 24,
         )
     db.add_all(sorted(history, key=lambda entry: entry.created_at))
     db.commit()
     return len(hours_ago)
+
+
+def add_teams(db: Session):
+    """Create the teams, and routes for categories that have none yet."""
+    for name, _, categories in TEAMS:
+        team = db.scalar(select(Team).where(func.lower(Team.name) == name.lower()))
+        if team is None:
+            team = Team(name=name)
+            db.add(team)
+            db.flush()
+        for category in categories:
+            if db.get(CategoryRoute, category) is None:
+                db.add(CategoryRoute(category=category, team_id=team.id))
+    db.flush()
 
 
 def add_people(db: Session, password: str) -> list[User]:
@@ -178,6 +215,7 @@ def add_people(db: Session, password: str) -> list[User]:
             password_hash=password_hash,
             role=role,
             department_id=department.id,
+            team_id=team_of(db, name),
         )
         db.add(user)
         people.append(user)
@@ -185,9 +223,13 @@ def add_people(db: Session, password: str) -> list[User]:
     return people
 
 
-def add_incident(db, history, chance, now, created, requester, agent, finished):
+def add_incident(
+    db, history, chance, now, created, requester, agents, routes, finished
+):
     title, category, impact, urgency, problem, fix = chance.choice(PROBLEMS)
     priority = work_out_priority(impact, urgency)
+    team_id = routes[category]
+    agent = agents.get(team_id) or chance.choice(list(agents.values()))
 
     # Most incidents are fixed in time, and a few are late.
     share = chance.uniform(0.1, 0.9) if chance.random() < 0.9 else 1.3
@@ -204,6 +246,7 @@ def add_incident(db, history, chance, now, created, requester, agent, finished):
         priority=priority,
         status=IncidentStatus.NEW,
         requester_id=requester.id,
+        team_id=team_id,
         created_at=created,
         paused_seconds=0,
     )

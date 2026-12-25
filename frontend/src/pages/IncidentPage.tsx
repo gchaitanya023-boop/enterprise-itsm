@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useParams } from 'react-router'
 import { api } from '../api'
+import type { Team } from '../api'
 import { useAuth } from '../auth'
 import { actionNames, describe } from '../changes'
 import { PriorityBadge, StatusText } from '../components/Badges'
@@ -20,16 +21,17 @@ export default function IncidentPage() {
   const staff = session.state === 'ready' && !!session.user && isStaff(session.user.role)
 
   const load = useCallback(async () => {
-    const [incident, people] = await Promise.all([
+    const [incident, people, teams] = await Promise.all([
       api.get<IncidentDetail>(`/incidents/${id}`),
       staff ? api.get<Person[]>('/incidents/assignees') : null,
+      staff ? api.get<Team[]>('/teams') : null,
     ])
-    return { incident: incident.data, people: people?.data ?? [] }
+    return { incident: incident.data, people: people?.data ?? [], teams: teams?.data ?? [] }
   }, [id, staff])
   const { data, error, reload } = useLoad(load)
 
   if (!data) return <LoadState error={error} retry={reload} />
-  const { incident, people } = data
+  const { incident, people, teams } = data
   const open = incident.status !== 'resolved' && incident.status !== 'closed'
   const facts = [
     ['Raised by', incident.requester.full_name],
@@ -41,6 +43,7 @@ export default function IncidentPage() {
         : when(incident.response_due_at),
     ],
     ['IT to resolve by', when(incident.resolve_due_at)],
+    ['Support team', incident.team?.name ?? 'None'],
     ['Assigned to', incident.assignee?.full_name ?? 'Nobody yet'],
     ['Category', categories[incident.category]],
     ['Affected', impacts[incident.impact]],
@@ -100,6 +103,7 @@ export default function IncidentPage() {
               key={incident.version}
               incident={incident}
               people={people}
+              teams={teams}
               onSaved={reload}
             />
           )}

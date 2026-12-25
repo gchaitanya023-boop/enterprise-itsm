@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, explain } from '../api'
-import type { Department, UserDetail } from '../api'
+import type { Department, Team, UserDetail } from '../api'
 import { useAuth } from '../auth'
 import LoadState from '../components/LoadState'
 import { input, primaryButton, secondaryButton } from '../components/styles'
@@ -12,11 +12,12 @@ import { useLoad } from '../useLoad'
 export default function EditUserPage() {
   const { id } = useParams()
   const load = useCallback(async () => {
-    const [user, departments] = await Promise.all([
+    const [user, departments, teams] = await Promise.all([
       api.get<UserDetail>(`/users/${id}`),
       api.get<Department[]>('/departments'),
+      api.get<Team[]>('/teams'),
     ])
-    return { user: user.data, departments: departments.data }
+    return { user: user.data, departments: departments.data, teams: teams.data }
   }, [id])
   const { data, error, reload } = useLoad(load)
 
@@ -25,13 +26,15 @@ export default function EditUserPage() {
     <div className="max-w-xl p-6 sm:p-10">
       <h1 className="text-3xl break-words">Edit {data.user.full_name}</h1>
       <p className="mt-1 break-words text-muted">{data.user.email}</p>
-      <DetailsForm key={data.user.id} user={data.user} departments={data.departments} />
+      <DetailsForm key={data.user.id} {...data} />
       <PasswordForm key={`password-${data.user.id}`} user={data.user} />
     </div>
   )
 }
 
-function DetailsForm({ user, departments }: { user: UserDetail; departments: Department[] }) {
+type DetailsProps = { user: UserDetail; departments: Department[]; teams: Team[] }
+
+function DetailsForm({ user, departments, teams }: DetailsProps) {
   const { session, updateUser } = useAuth()
   const isYou = session.state === 'ready' && session.user?.id === user.id
   const navigate = useNavigate()
@@ -39,6 +42,7 @@ function DetailsForm({ user, departments }: { user: UserDetail; departments: Dep
     full_name: user.full_name,
     role: user.role,
     department_id: user.department_id,
+    team_id: user.team_id,
   })
   const [active, setActive] = useState(user.is_active)
   const [error, setError] = useState('')
@@ -67,6 +71,7 @@ function DetailsForm({ user, departments }: { user: UserDetail; departments: Dep
         values={values}
         onChange={setValues}
         departments={departments}
+        teams={teams}
         roleLocked={isYou}
       />
       <label className="flex items-center gap-3 font-semibold">

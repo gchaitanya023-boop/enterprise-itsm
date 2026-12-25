@@ -13,6 +13,7 @@ const dev = {
   full_name: 'Dev Shah',
   role: 'agent',
   department_id: 7,
+  team_id: 3,
   is_active: false,
 }
 const answers = {
@@ -55,6 +56,7 @@ test('an administrator adds a user', async () => {
     full_name: 'Meera Iyer',
     role: 'employee',
     department_id: 7,
+    team_id: null,
     password: 'temporary password',
   })
 })
@@ -78,6 +80,7 @@ test('an administrator reactivates a user', async () => {
     full_name: 'Dev Shah',
     role: 'agent',
     department_id: 7,
+    team_id: 3,
     is_active: true,
   })
 })

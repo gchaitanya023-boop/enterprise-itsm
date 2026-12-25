@@ -14,6 +14,7 @@ export const person = (role: Role) => ({
   full_name: 'Asha Rao',
   role,
   department_id: null,
+  team_id: null,
   is_active: true,
 })
 
@@ -24,7 +25,12 @@ export const failure = (status: number, detail?: string) =>
   } as AxiosResponse)
 
 /** Opens the app with pretend API answers. An Error means that the request fails. */
-export function open(path: string, answers: Record<string, unknown>) {
+export function open(path: string, given: Record<string, unknown>) {
+  const answers: Record<string, unknown> = {
+    '/notifications': { unread: 0, items: [] },
+    '/teams': [{ id: 3, name: 'Network Team' }],
+    ...given,
+  }
   const answer = async (url: string) => {
     const result = answers[url]
     if (result instanceof Error) throw result

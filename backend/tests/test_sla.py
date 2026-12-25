@@ -53,6 +53,7 @@ def update(agent, incident, anu, **changes):
     latest = agent.get(path).json()
     body = {key: latest[key] for key in ("version", "category", "priority", "status")}
     body["assignee_id"] = anu.id
+    body["team_id"] = latest["team"] and latest["team"]["id"]
     response = agent.put(path, json=body | changes)
     assert response.status_code == 200
     return response.json()

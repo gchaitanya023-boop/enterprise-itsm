@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import CurrentUser, DbSession, RecordId, require_roles
 from app.core.audit import record
 from app.core.security import hash_password
-from app.models import Department, Role, User
+from app.models import STAFF, Department, Role, Team, User
 from app.schemas.user import (
     PasswordReset,
     UserCreate,
@@ -37,6 +37,15 @@ def find_user(db: Session, user_id: int) -> User:
 def check_department(db: Session, department_id: int | None):
     if department_id is not None and db.get(Department, department_id) is None:
         raise HTTPException(422, "That department does not exist")
+
+
+def check_team(db: Session, team_id: int | None, role: Role):
+    if team_id is None:
+        return
+    if role not in STAFF:
+        raise HTTPException(422, "Only IT staff can belong to a support team")
+    if db.get(Team, team_id) is None:
+        raise HTTPException(422, "That team does not exist")
 
 
 @router.get("", response_model=UserPage)
@@ -77,12 +86,14 @@ def get_user(user_id: RecordId, db: DbSession):
 @router.post("", response_model=UserDetail, status_code=201)
 def create_user(body: UserCreate, db: DbSession, admin: CurrentUser):
     check_department(db, body.department_id)
+    check_team(db, body.team_id, body.role)
     user = User(
         email=body.email,
         full_name=body.full_name,
         password_hash=hash_password(body.password),
         role=body.role,
         department_id=body.department_id,
+        team_id=body.team_id,
     )
     db.add(user)
     try:
@@ -104,6 +115,7 @@ def update_user(user_id: RecordId, body: UserUpdate, db: DbSession, admin: Curre
             400, "You cannot change your own role or deactivate yourself"
         )
     check_department(db, body.department_id)
+    check_team(db, body.team_id, body.role)
 
     changes = {}
     for field, new in body.model_dump().items():

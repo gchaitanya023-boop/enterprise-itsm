@@ -7,7 +7,16 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import audit, auth, dashboard, departments, incidents, users
+from app.api import (
+    audit,
+    auth,
+    dashboard,
+    departments,
+    incidents,
+    notifications,
+    teams,
+    users,
+)
 from app.core.sla import escalate_overdue
 from app.database.session import engine
 
@@ -35,7 +44,16 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Enterprise ITSM API", version="0.1.0", lifespan=lifespan)
-for module in (auth, users, departments, incidents, dashboard, audit):
+for module in (
+    auth,
+    users,
+    departments,
+    teams,
+    incidents,
+    notifications,
+    dashboard,
+    audit,
+):
     app.include_router(module.router, prefix="/api/v1")
 
 

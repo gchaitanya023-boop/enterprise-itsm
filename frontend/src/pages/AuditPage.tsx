@@ -52,6 +52,7 @@ export default function AuditPage() {
           <option value="logins">Sign-ins</option>
           <option value="users">Users</option>
           <option value="departments">Departments</option>
+          <option value="teams">Support teams</option>
           <option value="incidents">Incidents</option>
         </select>
       </label>

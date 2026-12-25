@@ -4,7 +4,8 @@ from typing import Annotated, Any
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.models import Category, Impact, IncidentStatus, Priority, Sla, Urgency
-from app.schemas.user import MAX_ID
+from app.schemas.department import DepartmentOut as TeamOut
+from app.schemas.user import MAX_ID, TeamId
 
 Title = Annotated[
     str,
@@ -37,6 +38,7 @@ class IncidentUpdate(BaseModel):
     priority: Priority
     status: IncidentStatus
     assignee_id: Annotated[int, Field(ge=1, le=MAX_ID)] | None
+    team_id: TeamId | None
     resolution: LongText | None = None
 
 
@@ -67,6 +69,7 @@ class IncidentOut(BaseModel):
     status: IncidentStatus
     requester: Person
     assignee: Person | None
+    team: TeamOut | None
     created_at: datetime
     sla: Sla
     resolve_due_at: datetime

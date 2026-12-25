@@ -9,14 +9,17 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import CurrentUser, DbSession, RecordId, require_roles
 from app.core.audit import record
+from app.core.notify import notify, team_members
 from app.core.sla import FINISHED, escalate, is_open, is_overdue
 from app.models import (
     STAFF,
     AuditLog,
+    CategoryRoute,
     Incident,
     IncidentComment,
     IncidentStatus,
     Priority,
+    Team,
     User,
 )
 from app.models.incident import work_out_priority
@@ -52,6 +55,7 @@ class State(StrEnum):
 
 class Assigned(StrEnum):
     ME = "me"
+    TEAM = "team"
     NOBODY = "nobody"
 
 
@@ -143,6 +147,9 @@ def list_incidents(
         query = query.where(Incident.priority == priority)
     if assigned == Assigned.ME:
         query = query.where(Incident.assignee_id == user.id)
+    elif assigned == Assigned.TEAM:
+        # Without a team, this matches nothing.
+        query = query.where(Incident.team_id == (user.team_id or 0))
     elif assigned == Assigned.NOBODY:
         query = query.where(Incident.assignee_id.is_(None))
     if attention == Attention.OVERDUE:
@@ -155,7 +162,11 @@ def list_incidents(
     if sort == Sort.DUE:
         order.insert(0, Incident.resolve_due_at)
     items = db.scalars(
-        query.options(selectinload(Incident.requester), selectinload(Incident.assignee))
+        query.options(
+            selectinload(Incident.requester),
+            selectinload(Incident.assignee),
+            selectinload(Incident.team),
+        )
         .order_by(*order)
         .limit(PAGE_SIZE)
         .offset((page - 1) * PAGE_SIZE)
@@ -174,9 +185,23 @@ def raise_incident(body: IncidentCreate, db: DbSession, user: CurrentUser):
         paused_seconds=0,
     )
     incident.set_deadlines()
+    # The category decides which team gets it.
+    route = db.get(CategoryRoute, body.category)
+    team = db.get(Team, route.team_id) if route else None
+    incident.team = team
     db.add(incident)
     db.flush()
-    record(db, user, "incident.created", incident.id, priority=incident.priority)
+    record(
+        db,
+        user,
+        "incident.created",
+        incident.id,
+        priority=incident.priority,
+        team=team.name if team else None,
+    )
+    if team:
+        members = team_members(db, team.id)
+        notify(db, members, incident, f"New for {team.name}", user)
     db.commit()
     return details_of(db, incident, user)
 
@@ -239,6 +264,16 @@ def update_incident(
         ]
         incident.assignee = new_assignee
 
+    if body.team_id != incident.team_id:
+        new_team = db.get(Team, body.team_id) if body.team_id is not None else None
+        if body.team_id is not None and new_team is None:
+            raise HTTPException(422, "That team does not exist")
+        changes["team"] = [
+            incident.team.name if incident.team else None,
+            new_team.name if new_team else None,
+        ]
+        incident.team = new_team
+
     if changes:
         if incident.on_hold_since and incident.status != IncidentStatus.ON_HOLD:
             incident.add_pause(incident.on_hold_since, now)
@@ -253,6 +288,14 @@ def update_incident(
         incident.set_deadlines()
         incident.version += 1
         record(db, user, "incident.updated", incident.id, changes=changes)
+        if "status" in changes:
+            progress = f"Your incident is now {incident.status.replace('_', ' ')}"
+            notify(db, [incident.requester_id], incident, progress, user)
+        if "assignee" in changes:
+            notify(db, [body.assignee_id], incident, "Assigned to you", user)
+        if "team" in changes:
+            members = team_members(db, body.team_id)
+            notify(db, members, incident, "Moved to your team", user)
         db.commit()
     return details_of(db, incident, user)
 
@@ -274,6 +317,10 @@ def add_comment(
             is_internal=body.is_internal,
         )
     )
+    readers = [incident.assignee_id]
+    if not body.is_internal:
+        readers.append(incident.requester_id)
+    notify(db, readers, incident, f"{user.full_name} commented", user)
     db.commit()
     return details_of(db, incident, user)
 
@@ -292,6 +339,8 @@ def close_incident(incident_id: RecordId, db: DbSession, user: CurrentUser):
     incident.closed_at = datetime.now(UTC)
     incident.version += 1
     record(db, user, "incident.closed", incident.id)
+    people = [incident.assignee_id, incident.requester_id]
+    notify(db, people, incident, "Closed", user)
     db.commit()
     return details_of(db, incident, user)
 
@@ -320,6 +369,8 @@ def reopen_incident(
     db.add(
         IncidentComment(incident_id=incident.id, author_id=user.id, body=body.reason)
     )
+    people = [incident.assignee_id, incident.requester_id]
+    notify(db, people, incident, "Reopened", user)
     db.commit()
     return details_of(db, incident, user)
 
