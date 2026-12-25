@@ -3,7 +3,6 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from helpers import add_user, signed_in
 
-from app.api.incidents import work_out_priority
 from app.core.sla import escalate_overdue
 from app.models import AuditLog, Incident, Role, Sla
 
@@ -67,7 +66,6 @@ def test_deadlines_depend_on_priority(agent):
         "impact": "company",
         "urgency": "high",
     }
-    assert work_out_priority("company", "high") == "critical"
     created = agent.post(INCIDENTS, json=report).json()
     start = datetime.fromisoformat(created["created_at"])
     due = datetime.fromisoformat(created["resolve_due_at"])

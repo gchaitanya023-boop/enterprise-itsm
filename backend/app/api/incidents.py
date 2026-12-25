@@ -13,14 +13,13 @@ from app.core.sla import FINISHED, escalate, is_open, is_overdue
 from app.models import (
     STAFF,
     AuditLog,
-    Impact,
     Incident,
     IncidentComment,
     IncidentStatus,
     Priority,
-    Urgency,
     User,
 )
+from app.models.incident import work_out_priority
 from app.schemas.incident import (
     CommentCreate,
     CommentOut,
@@ -35,15 +34,6 @@ from app.schemas.incident import (
 )
 
 PAGE_SIZE = 20
-
-# Priority = impact + urgency. Only a company-wide stop is critical.
-PRIORITY_SCALE = (
-    Priority.LOW,
-    Priority.MEDIUM,
-    Priority.HIGH,
-    Priority.HIGH,
-    Priority.CRITICAL,
-)
 
 router = APIRouter(prefix="/incidents", tags=["Incidents"])
 staff_only = Depends(require_roles(*STAFF))
@@ -73,10 +63,6 @@ class Attention(StrEnum):
 class Sort(StrEnum):
     NEWEST = "newest"
     DUE = "due"
-
-
-def work_out_priority(impact: Impact, urgency: Urgency) -> Priority:
-    return PRIORITY_SCALE[list(Impact).index(impact) + list(Urgency).index(urgency)]
 
 
 def is_staff(user: User) -> bool:

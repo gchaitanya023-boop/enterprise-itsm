@@ -40,6 +40,20 @@ class Priority(StrEnum):
     CRITICAL = "critical"
 
 
+# Priority = impact + urgency. Only a company-wide stop is critical.
+PRIORITY_SCALE = (
+    Priority.LOW,
+    Priority.MEDIUM,
+    Priority.HIGH,
+    Priority.HIGH,
+    Priority.CRITICAL,
+)
+
+
+def work_out_priority(impact: Impact, urgency: Urgency) -> Priority:
+    return PRIORITY_SCALE[list(Impact).index(impact) + list(Urgency).index(urgency)]
+
+
 class IncidentStatus(StrEnum):
     NEW = "new"
     IN_PROGRESS = "in_progress"
