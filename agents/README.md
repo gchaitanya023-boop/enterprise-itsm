@@ -6,19 +6,26 @@ touches the ITSM database.
 
 ## What works now
 
-- Reads Trivy, Gitleaks and Checkov reports. Leaked secrets are never copied.
-- Adds live threat data: the CISA list of holes attackers are using (KEV), and the
-  EPSS chance of an attack in the next 30 days.
-- Groups problems that one fix would probably solve, and ranks them with fixed rules.
-
-There is no AI in this step yet, on purpose: the order can always be explained.
+1. **Triage** (fixed rules, no AI, so the order can always be explained)
+   - Reads Trivy, Gitleaks and Checkov reports. Leaked secrets are never copied.
+   - Adds live threat data: the CISA list of holes attackers are using (KEV), and
+     the EPSS chance of an attack in the next 30 days.
+2. **Investigator**
+   - Finds the line of code each problem comes from, and groups problems by cause.
+     This is a search, not a guess. If it finds nothing, it says so.
+   - A small AI model on this computer (Ollama) explains the most urgent case. An
+     answer that names a CVE or version we did not give it is thrown away.
 
 ## Run it (PowerShell, in this folder)
 
     python -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r requirements.txt
     .\.venv\Scripts\python.exe -m pytest -q
-    .\.venv\Scripts\python.exe -m app reports\latest
+    .\.venv\Scripts\python.exe -m app triage reports\latest
+    .\.venv\Scripts\python.exe -m app investigate reports\latest
+
+Add `--no-ai` to skip the explanation, or `--code <folder>` to look at other code.
+The AI needs `ollama pull qwen3.5:2b` once.
 
 `reports` holds the scanner reports. It is not saved to Git.
 

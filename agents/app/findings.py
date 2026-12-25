@@ -20,9 +20,12 @@ class Finding:
     package: str = ""
     installed: str = ""
     fixed: str = ""  # the version that solves it, if there is one
+    image: str = ""  # the container image it was found in, if any
+    kind: str = ""  # Trivy's word for it: os-pkgs or lang-pkgs
 
 
 def read_trivy(report: dict) -> list[Finding]:
+    is_image = report.get("ArtifactType") == "container_image"
     return [
         Finding(
             scanner="trivy",
@@ -33,6 +36,8 @@ def read_trivy(report: dict) -> list[Finding]:
             package=hole["PkgName"],
             installed=hole.get("InstalledVersion", ""),
             fixed=hole.get("FixedVersion", ""),
+            image=report.get("ArtifactName", "") if is_image else "",
+            kind=result.get("Class", ""),
         )
         for result in report.get("Results") or []
         for hole in result.get("Vulnerabilities") or []
