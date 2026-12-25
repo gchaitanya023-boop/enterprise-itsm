@@ -22,12 +22,14 @@ class Kind(StrEnum):
     LOGINS = "logins"
     USERS = "users"
     DEPARTMENTS = "departments"
+    INCIDENTS = "incidents"
 
 
 FILTERS = {
     Kind.LOGINS: or_(AuditLog.action.startswith("login."), AuditLog.action == "logout"),
     Kind.USERS: AuditLog.action.startswith("user."),
     Kind.DEPARTMENTS: AuditLog.action.startswith("department."),
+    Kind.INCIDENTS: AuditLog.action.startswith("incident."),
 }
 
 

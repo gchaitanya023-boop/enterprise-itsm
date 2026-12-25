@@ -107,7 +107,7 @@ test('the audit log explains each change', async () => {
   }
   open('/audit-log', { ...answers, '/audit-logs': { items: [entry], total: 1, page_size: 25 } })
   expect(await screen.findByText('Changed user')).toBeTruthy()
-  expect(screen.getByText('role: agent → manager')).toBeTruthy()
+  expect(screen.getByText('role: IT Support Agent → IT Manager')).toBeTruthy()
   expect(screen.getByText('can sign in: yes → no')).toBeTruthy()
   expect(screen.getByText('1 entry, page 1 of 1')).toBeTruthy()
 })

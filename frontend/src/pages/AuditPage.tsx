@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../api'
+import { actionNames, describe } from '../changes'
 import LoadState from '../components/LoadState'
 import Pager from '../components/Pager'
 import { input } from '../components/styles'
@@ -15,32 +16,6 @@ type Entry = {
   details: Record<string, unknown>
 }
 type AuditPageData = { items: Entry[]; total: number; page_size: number }
-
-const actionNames: Record<string, string> = {
-  'login.succeeded': 'Signed in',
-  'login.failed': 'Failed sign-in',
-  logout: 'Signed out',
-  'user.created': 'Added user',
-  'user.updated': 'Changed user',
-  'user.password_reset': 'Reset password',
-  'user.password_changed': 'Changed own password',
-  'department.created': 'Added department',
-  'department.renamed': 'Renamed department',
-}
-
-const show = (value: unknown) =>
-  value === null || value === undefined ? 'none' : value === true ? 'yes' : value === false ? 'no' : String(value)
-const label = (name: string) =>
-  name === 'ip' ? 'IP address' : name === 'is_active' ? 'can sign in' : name.replaceAll('_', ' ')
-
-/** { changes: { role: ["agent", "manager"] } } becomes "role: agent → manager". */
-function describe({ changes, ...rest }: Entry['details']): string[] {
-  const changed = Object.entries((changes ?? {}) as Record<string, [unknown, unknown]>)
-  return [
-    ...changed.map(([name, [before, after]]) => `${label(name)}: ${show(before)} → ${show(after)}`),
-    ...Object.entries(rest).map(([name, value]) => `${label(name)}: ${show(value)}`),
-  ]
-}
 
 export default function AuditPage() {
   const [params, setParams] = useSearchParams()
@@ -77,6 +52,7 @@ export default function AuditPage() {
           <option value="logins">Sign-ins</option>
           <option value="users">Users</option>
           <option value="departments">Departments</option>
+          <option value="incidents">Incidents</option>
         </select>
       </label>
 

@@ -14,6 +14,10 @@ class Role(StrEnum):
     ADMIN = "admin"
 
 
+# Everyone who works on tickets.
+STAFF = (Role.AGENT, Role.MANAGER, Role.ADMIN)
+
+
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
