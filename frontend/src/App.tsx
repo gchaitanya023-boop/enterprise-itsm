@@ -1,24 +1,39 @@
-import { useEffect, useState } from 'react'
-
-const messages = {
-  checking: 'Checking the service…',
-  ok: 'API and database are connected.',
-  down: 'Cannot reach the API or database. Start both, then reload.',
-}
+import { BrowserRouter, Link, Route, Routes } from 'react-router'
+import { AuthProvider } from './auth'
+import Guard from './components/Guard'
+import Layout from './components/Layout'
+import Message from './components/Message'
+import { adminOnly } from './menu'
+import HomePage from './pages/HomePage'
+import LoginPage from './pages/LoginPage'
+import StatusPage from './pages/StatusPage'
 
 export default function App() {
-  const [status, setStatus] = useState<keyof typeof messages>('checking')
-
-  useEffect(() => {
-    fetch('/api/v1/health/ready')
-      .then((r) => setStatus(r.ok ? 'ok' : 'down'))
-      .catch(() => setStatus('down'))
-  }, [])
-
   return (
-    <main className="mx-auto max-w-xl p-8">
-      <h1 className="text-2xl font-semibold">Enterprise ITSM</h1>
-      <p role="status" className="mt-4">{messages[status]}</p>
-    </main>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<Guard />}>
+            <Route element={<Layout />}>
+              <Route index element={<HomePage />} />
+              <Route element={<Guard roles={adminOnly} />}>
+                <Route path="system-status" element={<StatusPage />} />
+              </Route>
+              <Route
+                path="*"
+                element={
+                  <Message title="Page not found">
+                    <Link to="/" className="text-action underline">
+                      Go to Home
+                    </Link>
+                  </Message>
+                }
+              />
+            </Route>
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   )
 }

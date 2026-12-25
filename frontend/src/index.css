@@ -1,1 +1,30 @@
 @import 'tailwindcss';
+
+/* The product's own colours and heading font. Use them as bg-pine, text-ink, font-display... */
+@theme {
+  --color-pine: #12383d;
+  --color-pine-light: #1f5057;
+  --color-ink: #13282c;
+  --color-muted: #55696d;
+  --color-mist: #eef3f2;
+  --color-line: #cfdbd9;
+  --color-action: #0b6b63;
+  --color-action-dark: #08524c;
+  --color-tag: #f3b840;
+  --color-danger: #a92b1e;
+  --font-display: Bahnschrift, 'DIN Alternate', 'Segoe UI', system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-mist text-ink;
+  }
+  h1,
+  h2 {
+    @apply font-display font-semibold;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-tag);
+    outline-offset: 2px;
+  }
+}

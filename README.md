@@ -50,7 +50,7 @@ Open http://127.0.0.1:8000/docs
     npm.cmd test
     npm.cmd run dev
 
-Open http://localhost:5173. It should say the API and database are connected.
+Open http://localhost:5173 and sign in with the administrator from step 3. **System status** should say the API and database are connected.
 
 ## 5. Share through GitHub (Developer 1, once)
 
