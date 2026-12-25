@@ -4,6 +4,7 @@ import Guard from './components/Guard'
 import Layout from './components/Layout'
 import Message from './components/Message'
 import { adminOnly } from './menu'
+import AuditPage from './pages/AuditPage'
 import DepartmentsPage from './pages/DepartmentsPage'
 import EditUserPage from './pages/EditUserPage'
 import HomePage from './pages/HomePage'
@@ -26,6 +27,7 @@ export default function App() {
                 <Route path="users/new" element={<NewUserPage />} />
                 <Route path="users/:id" element={<EditUserPage />} />
                 <Route path="departments" element={<DepartmentsPage />} />
+                <Route path="audit-log" element={<AuditPage />} />
                 <Route path="system-status" element={<StatusPage />} />
               </Route>
               <Route

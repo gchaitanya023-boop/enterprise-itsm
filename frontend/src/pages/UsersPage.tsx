@@ -4,6 +4,7 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 import { api, roleNames } from '../api'
 import type { Department, UserPage } from '../api'
 import LoadState from '../components/LoadState'
+import Pager from '../components/Pager'
 import { input, link, primaryButton, secondaryButton } from '../components/styles'
 import { useLoad } from '../useLoad'
 
@@ -40,8 +41,6 @@ export default function UsersPage() {
     event.preventDefault()
     change('search', search.trim())
   }
-
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1
 
   return (
     <div className="p-6 sm:p-10">
@@ -145,25 +144,13 @@ export default function UsersPage() {
       )}
 
       {data && (
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <p className="mr-auto text-muted">
-            {data.total === 1 ? '1 user' : `${data.total} users`}, page {page} of {pages}
-          </p>
-          <button
-            disabled={page <= 1}
-            onClick={() => change('page', String(page - 1))}
-            className={secondaryButton}
-          >
-            Previous
-          </button>
-          <button
-            disabled={page >= pages}
-            onClick={() => change('page', String(page + 1))}
-            className={secondaryButton}
-          >
-            Next
-          </button>
-        </div>
+        <Pager
+          page={page}
+          total={data.total}
+          pageSize={data.page_size}
+          noun={['user', 'users']}
+          onChange={(next) => change('page', String(next))}
+        />
       )}
     </div>
   )

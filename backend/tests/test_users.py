@@ -9,6 +9,7 @@ from app.models import AuditLog, Department, Role, User
 
 USERS = "/api/v1/users"
 DEPARTMENTS = "/api/v1/departments"
+AUDIT = "/api/v1/audit-logs"
 NEW_USER = {
     "email": "Meera@Example.com",
     "full_name": "Meera Iyer",
@@ -55,6 +56,7 @@ def last_audit(db):
         ("GET", DEPARTMENTS),
         ("POST", DEPARTMENTS),
         ("PUT", f"{DEPARTMENTS}/1"),
+        ("GET", AUDIT),
     ],
 )
 def test_only_administrators_are_allowed(client, db, method, path):
@@ -192,3 +194,22 @@ def test_departments(admin, db):
     assert last_audit(db).details == {"changes": {"name": ["Finance", "Accounts"]}}
     assert [d["name"] for d in admin.get(DEPARTMENTS).json()] == ["Accounts"]
     assert admin.put(f"{DEPARTMENTS}/999999", json={"name": "X"}).status_code == 404
+
+
+def test_audit_log(client, admin):
+    admin.post(USERS, json=NEW_USER)
+    admin.post(DEPARTMENTS, json={"name": "Finance"})
+    credentials = {"email": NEW_USER["email"], "password": "wrong"}
+    client.post("/api/v1/auth/login", json=credentials)
+
+    everything = admin.get(AUDIT).json()
+    assert everything["total"] == 3
+    newest, _, oldest = everything["items"]
+    assert (newest["action"], newest["actor_name"]) == ("login.failed", None)
+    assert newest["target_name"] == "Meera Iyer"
+    assert "key" not in newest["details"]
+    assert (oldest["action"], oldest["actor_name"]) == ("user.created", "The Boss")
+
+    for kind in ("logins", "users", "departments"):
+        assert admin.get(AUDIT, params={"kind": kind}).json()["total"] == 1
+    assert admin.get(AUDIT, params={"page": 2}).json()["items"] == []

@@ -1,7 +1,10 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
 
+from app.api.auth import MAX_FAILURES, email_key
 from app.api.deps import COOKIE_NAME, require_roles
 from app.core.security import create_token, hash_password
 from app.create_admin import create_admin
@@ -127,3 +130,56 @@ def test_create_admin(client, db):
 def test_create_admin_refuses_bad_input(db, user, email, password, message):
     with pytest.raises(ValueError, match=message):
         create_admin(db, email, "Someone", password)
+
+
+@pytest.mark.parametrize("email", [EMAIL, "nobody@example.com"])
+def test_repeated_failures_are_blocked(client, user, email):
+    for _ in range(MAX_FAILURES):
+        assert login(client, email=email, password="wrong").status_code == 401
+    assert login(client, email=email).status_code == 429
+    assert login(client, email="other@example.com").status_code == 401
+
+
+def test_a_successful_login_resets_the_count(client, user):
+    for _ in range(MAX_FAILURES - 1):
+        login(client, password="wrong")
+    assert login(client).status_code == 200
+    assert login(client, password="wrong").status_code == 401
+    assert login(client).status_code == 200
+
+
+def test_the_block_ends_after_a_while(client, db, user):
+    for _ in range(MAX_FAILURES):
+        db.add(
+            AuditLog(
+                action="login.failed",
+                entity_type="user",
+                details={"key": email_key(EMAIL)},
+                created_at=datetime.now(UTC) - timedelta(minutes=16),
+            )
+        )
+    db.commit()
+    assert login(client).status_code == 200
+
+
+def test_change_own_password(client, db, user):
+    login(client)
+    old_token = client.cookies[COOKIE_NAME]
+    new = "an even better password"
+
+    def change(current, chosen):
+        body = {"current_password": current, "new_password": chosen}
+        return client.post(f"{API}/password", json=body).status_code
+
+    assert change("wrong", new) == 400
+    assert change(PASSWORD, PASSWORD) == 400
+    assert change(PASSWORD, "short") == 422
+    assert change(PASSWORD, new) == 204
+    assert actions(db)[-1] == "user.password_changed"
+    assert client.get(f"{API}/me").status_code == 200  # this device stays signed in
+
+    client.cookies.clear()
+    headers = {"Cookie": f"{COOKIE_NAME}={old_token}"}
+    assert client.get(f"{API}/me", headers=headers).status_code == 401
+    assert login(client).status_code == 401
+    assert login(client, password=new).status_code == 200

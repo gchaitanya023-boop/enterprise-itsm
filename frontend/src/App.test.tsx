@@ -31,6 +31,7 @@ test('a visitor signs in and returns to the page they asked for', async () => {
 
 test.each([
   [failure(401), 'Email or password is incorrect.'],
+  [failure(429, 'Too many failed attempts.'), 'Too many failed attempts.'],
   [failure(500), /Cannot reach the server/],
 ])('a failed sign-in explains the problem', async (error, message) => {
   open('/login', { '/auth/me': failure(401), '/auth/login': error })
@@ -65,4 +66,27 @@ test('an unreachable server is explained', async () => {
   open('/', { '/auth/me': failure(500) })
   expect(await screen.findByText('Cannot reach the server')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+})
+
+test('a user changes their password', async () => {
+  const { post } = open('/', { '/auth/me': person('employee'), '/auth/password': null })
+  const type = (label: RegExp, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+
+  await screen.findByLabelText(/Current password/)
+  type(/Current password/, 'old password 1')
+  type(/^New password/, 'new password 22')
+  type(/Repeat new password/, 'something else 3')
+  save()
+  expect((await screen.findByRole('alert')).textContent).toMatch(/do not match/)
+  expect(post).not.toHaveBeenCalled()
+
+  type(/Repeat new password/, 'new password 22')
+  save()
+  expect(await screen.findByText(/Password was changed/)).toBeTruthy()
+  expect(post).toHaveBeenCalledWith('/auth/password', {
+    current_password: 'old password 1',
+    new_password: 'new password 22',
+  })
 })
