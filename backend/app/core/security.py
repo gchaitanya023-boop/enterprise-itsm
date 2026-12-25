@@ -22,24 +22,25 @@ def verify_password(password: str, password_hash: str | None) -> bool:
     return matches and password_hash is not None
 
 
-def create_token(user_id: int, minutes: int | None = None) -> str:
+def create_token(user_id: int, version: int, minutes: int | None = None) -> str:
     lifetime = settings.login_minutes if minutes is None else minutes
     claims = {
         "sub": str(user_id),
+        "ver": version,
         "exp": datetime.now(UTC) + timedelta(minutes=lifetime),
     }
     return jwt.encode(claims, settings.jwt_secret, algorithm=ALGORITHM)
 
 
-def read_token(token: str) -> int | None:
-    """Return the user id, or None if the token is changed, expired or invalid."""
+def read_token(token: str) -> tuple[int, int] | None:
+    """Return (user id, session version), or None if the token is not valid."""
     try:
         claims = jwt.decode(
             token,
             settings.jwt_secret,
             algorithms=[ALGORITHM],
-            options={"require": ["sub", "exp"]},
+            options={"require": ["sub", "ver", "exp"]},
         )
-        return int(claims["sub"])
-    except (jwt.InvalidTokenError, ValueError):
+        return int(claims["sub"]), int(claims["ver"])
+    except (jwt.InvalidTokenError, TypeError, ValueError):
         return None

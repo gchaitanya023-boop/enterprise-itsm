@@ -40,7 +40,9 @@ def login(body: LoginRequest, request: Request, response: Response, db: DbSessio
         raise HTTPException(401, "Email or password is incorrect")
 
     response.set_cookie(
-        value=create_token(user.id), max_age=settings.login_minutes * 60, **COOKIE
+        value=create_token(user.id, user.session_version),
+        max_age=settings.login_minutes * 60,
+        **COOKIE,
     )
     return user
 

@@ -33,7 +33,7 @@ export default function Layout() {
               <NavLink
                 key={to}
                 to={to}
-                end
+                end={to === '/'}
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded px-3 py-2 whitespace-nowrap ${
                     isActive ? 'bg-tag font-semibold text-ink' : 'hover:bg-pine-light'
