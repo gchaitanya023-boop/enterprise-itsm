@@ -3,6 +3,7 @@
 python -m app triage reports/latest
 python -m app investigate reports/latest
 python -m app fix reports/latest
+python -m app verify reports/latest
 """
 
 import argparse
@@ -11,12 +12,13 @@ from pathlib import Path
 
 from app.apply import ApplyError, apply, check_ready, git, remember
 from app.explain import explain
-from app.findings import ReportError, read_reports
+from app.findings import Finding, ReportError, read_reports
 from app.investigate import Case, investigate
 from app.model import MODEL
 from app.remediate import options_for, recommend
 from app.threats import load_threats
 from app.triage import Problem, triage
+from app.verify import VerifyError, about, approved_file, compare, scan_again
 
 HERE = Path(__file__).resolve().parent.parent
 SHOWN = 10
@@ -72,7 +74,8 @@ def show_case(number: int, case: Case, use_ai: bool) -> None:
         print(f"             {case.cause.text or '(hidden, because it is a secret)'}")
         print(f"             {case.cause.why}")
     else:
-        print("      Cause: not found in the code. A person has to look")
+        print("      Cause: not found in the code. A person has to look.")
+        print("             Is the report older than the code? Then scan again first")
     print(f"      First: {urgent.reason} [{urgent.main.rule}]")
     if use_ai:
         print("      Asking the AI model. This can take a minute or two...", flush=True)
@@ -131,6 +134,35 @@ def fix(case: Case, code: Path) -> int:
     return 0
 
 
+def verify(findings: list[Finding], code: Path) -> int:
+    """Scans the fixed code again, and says honestly what is gone and what is not."""
+    branch, file = approved_file(code)
+    before = about(findings, file)
+    if not before:
+        raise VerifyError(f"These reports say nothing about {file}")
+    print(f"Checking the approved fix on {branch}")
+    result = compare(before, scan_again(code, file, HERE / "data" / "check"))
+    print(f"\n{result.verdict}")
+    print(f"  Before: {len(before)} finding(s)")
+    print(f"  Gone:   {len(result.gone)}")
+    print(f"  Left:   {len(result.left)}")
+    print(f"  New:    {len(result.new)}")
+    for finding in (result.left + result.new)[:SHOWN]:
+        print(f"  - {finding.severity} {finding.package}: {finding.rule}")
+    remember(
+        HERE / "data" / "checks.jsonl",
+        verdict=result.verdict,
+        branch=branch,
+        file=file,
+        before=len(before),
+        gone=len(result.gone),
+        left=len(result.left),
+        new=len(result.new),
+    )
+    print("This counts HIGH and CRITICAL holes that have a fix, as Jenkins does.")
+    return 0 if result.verdict == "FIXED" else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m app", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -138,18 +170,25 @@ def main() -> int:
         "triage": "what to fix first",
         "investigate": "which line of code it comes from, explained by AI",
         "fix": "suggests a fix for the first case, and asks you before changing it",
+        "verify": "scans the approved fix again, to prove that it worked",
     }.items():
         command = commands.add_parser(name, help=text)
         command.add_argument("reports", type=Path, help="folder with scanner reports")
-    command.add_argument(
-        "--code", type=Path, default=HERE.parent, help="project folder"
-    )
-    command.add_argument("--no-ai", action="store_true", help="skip the explanation")
+        if name != "triage":
+            command.add_argument(
+                "--code", type=Path, default=HERE.parent, help="project folder"
+            )
+        if name == "investigate":
+            command.add_argument(
+                "--no-ai", action="store_true", help="skip the AI text"
+            )
     given = parser.parse_args()
 
     try:
+        if given.command == "verify":
+            return verify(read_reports(given.reports)[1], given.code)
         problems = load(given.reports)
-    except ReportError as problem:
+    except (ReportError, ApplyError, VerifyError) as problem:
         print(f"STOP: {problem}")
         return 2
     if given.command == "triage":

@@ -21,6 +21,9 @@ touches the ITSM database.
    - Shows the exact change and waits. Only typing `APPROVE` makes it, on a new
      branch. It never touches main and never sends anything to GitHub.
    - Keeps every decision in `data/decisions.jsonl`, also the rejected ones.
+4. **Validation agent**
+   - Builds the fixed image, scans it again with Trivy, and compares both reports:
+     what is gone, what is left, and what is new. The scanner decides, not the AI.
 
 ## Run it (PowerShell, in this folder)
 
@@ -30,9 +33,10 @@ touches the ITSM database.
     .\.venv\Scripts\python.exe -m app triage reports\latest
     .\.venv\Scripts\python.exe -m app investigate reports\latest
     .\.venv\Scripts\python.exe -m app fix reports\latest
+    .\.venv\Scripts\python.exe -m app verify reports\latest
 
 Add `--no-ai` to `investigate` to skip the explanation, or `--code <folder>` to look at other code.
-The AI needs `ollama pull qwen3.5:2b` once.
+The AI needs `ollama pull qwen3.5:2b` once. `verify` needs Docker instead.
 
 `reports` holds the scanner reports. It is not saved to Git.
 
