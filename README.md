@@ -5,8 +5,7 @@ All commands are PowerShell, run from the project folder.
 ## 1. Install (skip anything you already have)
 
     winget install --id Git.Git -e
-
-
+    winget install --id Python.Python.3.13 -e
     winget install --id OpenJS.NodeJS.LTS -e
     winget install --id Microsoft.VisualStudioCode -e
     winget install --id Docker.DockerDesktop -e
@@ -29,8 +28,12 @@ PostgreSQL runs inside Docker, so there is nothing else to install.
     cd backend
     py -3.13 -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+    .\.venv\Scripts\python.exe -m alembic upgrade head
     .\.venv\Scripts\python.exe -m pytest
     .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+
+`alembic upgrade head` creates or updates the tables. After every `git pull`, repeat it and the `pip install` line.
+The tests need the database running. They use a separate database, `itsm_test`.
 
 Open http://127.0.0.1:8000/docs
 
