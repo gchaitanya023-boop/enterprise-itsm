@@ -1,5 +1,6 @@
 import { roleNames } from '../api'
 import { useAuth } from '../auth'
+import ChangePassword from '../components/ChangePassword'
 
 export default function HomePage() {
   const { session } = useAuth()
@@ -27,6 +28,7 @@ export default function HomePage() {
       <p className="mt-4 text-muted">
         If something is wrong, ask a system administrator to correct it.
       </p>
+      <ChangePassword />
     </div>
   )
 }

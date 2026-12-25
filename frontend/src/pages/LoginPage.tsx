@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
-import { statusOf } from '../api'
+import { explain, statusOf } from '../api'
 import { useAuth } from '../auth'
 
-function explain(error: unknown): string {
-  const status = statusOf(error)
-  if (status === 401) return 'Email or password is incorrect.'
-  if (status === 422) return 'Enter a valid email address and password.'
-  return 'Cannot reach the server. Check that it is running, then try again.'
+function describe(error: unknown): string {
+  if (statusOf(error) === 401) return 'Email or password is incorrect.'
+  if (statusOf(error) === 422) return 'Enter a valid email address and password.'
+  return explain(error) // for example, too many failed attempts
 }
 
 const field =
@@ -35,7 +34,7 @@ export default function LoginPage() {
     try {
       await login(email, password)
     } catch (problem) {
-      setError(explain(problem))
+      setError(describe(problem))
       setPassword('')
       setBusy(false)
     }

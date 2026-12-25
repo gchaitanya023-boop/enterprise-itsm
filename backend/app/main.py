@@ -4,11 +4,11 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import auth, departments, users
+from app.api import audit, auth, departments, users
 from app.database.session import engine
 
 app = FastAPI(title="Enterprise ITSM API", version="0.1.0")
-for module in (auth, users, departments):
+for module in (auth, users, departments, audit):
     app.include_router(module.router, prefix="/api/v1")
 
 
