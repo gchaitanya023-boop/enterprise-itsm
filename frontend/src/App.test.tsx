@@ -1,40 +1,11 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { AxiosError } from 'axios'
-import type { AxiosResponse } from 'axios'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { api } from './api'
-import type { Role } from './api'
-import App from './App'
+import { failure, open, person } from './testing'
 
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
-
-const person = (role: Role) => ({
-  id: 1,
-  email: 'asha@example.com',
-  full_name: 'Asha Rao',
-  role,
-  department_id: null,
-})
-
-const failure = (status: number) =>
-  new AxiosError('failed', undefined, undefined, undefined, { status } as AxiosResponse)
-
-/** Opens the app with pretend API answers. An Error means that the request fails. */
-function open(path: string, answers: Record<string, unknown>) {
-  const answer = async (url: string) => {
-    const result = answers[url]
-    if (result instanceof Error) throw result
-    return { data: result }
-  }
-  vi.spyOn(api, 'get').mockImplementation(answer as unknown as typeof api.get)
-  const post = vi.spyOn(api, 'post').mockImplementation(answer as unknown as typeof api.post)
-  window.history.pushState(null, '', path)
-  render(<App />)
-  return post
-}
 
 async function fillAndSubmit() {
   fireEvent.change(await screen.findByLabelText('Work email'), {
@@ -45,7 +16,7 @@ async function fillAndSubmit() {
 }
 
 test('a visitor signs in and returns to the page they asked for', async () => {
-  const post = open('/system-status', {
+  const { post } = open('/system-status', {
     '/auth/me': failure(401),
     '/auth/login': person('admin'),
     '/health/ready': {},

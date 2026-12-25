@@ -13,6 +13,7 @@ type Auth = {
   reload: () => Promise<void>
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  updateUser: (user: User) => void
 }
 
 const AuthContext = createContext<Auth | null>(null)
@@ -52,8 +53,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(signedOut)
   }
 
+  // After you edit your own details, shows the new name straight away.
+  const updateUser = (user: User) => setSession({ state: 'ready', user })
+
   return (
-    <AuthContext.Provider value={{ session, reload, login, logout }}>
+    <AuthContext.Provider value={{ session, reload, login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

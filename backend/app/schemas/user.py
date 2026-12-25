@@ -4,6 +4,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.models import Role
 
+MAX_ID = 2_147_483_647  # the largest id that the database can hold
+
 # Saved in lowercase, so Ravi@x.com and ravi@x.com are the same account.
 Email = Annotated[
     str,
@@ -14,6 +16,19 @@ Email = Annotated[
         pattern=r"^[!-?A-~]+@[!-?A-~]+$",
     ),
 ]
+
+
+FullName = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=120,
+        pattern=r"^[^\x00-\x1f]+$",
+    ),
+]
+NewPassword = Annotated[str, Field(min_length=12, max_length=128)]
+DepartmentId = Annotated[int, Field(ge=1, le=MAX_ID)]
 
 
 class LoginRequest(BaseModel):
@@ -31,3 +46,32 @@ class UserOut(BaseModel):
     full_name: str
     role: Role
     department_id: int | None
+
+
+class UserDetail(UserOut):
+    is_active: bool
+
+
+class UserPage(BaseModel):
+    items: list[UserDetail]
+    total: int
+    page_size: int
+
+
+class UserCreate(BaseModel):
+    email: Email
+    full_name: FullName
+    password: NewPassword
+    role: Role
+    department_id: DepartmentId | None
+
+
+class UserUpdate(BaseModel):
+    full_name: FullName
+    role: Role
+    department_id: DepartmentId | None
+    is_active: bool
+
+
+class PasswordReset(BaseModel):
+    password: NewPassword

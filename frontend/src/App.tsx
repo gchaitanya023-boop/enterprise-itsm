@@ -4,9 +4,13 @@ import Guard from './components/Guard'
 import Layout from './components/Layout'
 import Message from './components/Message'
 import { adminOnly } from './menu'
+import DepartmentsPage from './pages/DepartmentsPage'
+import EditUserPage from './pages/EditUserPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
+import NewUserPage from './pages/NewUserPage'
 import StatusPage from './pages/StatusPage'
+import UsersPage from './pages/UsersPage'
 
 export default function App() {
   return (
@@ -18,6 +22,10 @@ export default function App() {
             <Route element={<Layout />}>
               <Route index element={<HomePage />} />
               <Route element={<Guard roles={adminOnly} />}>
+                <Route path="users" element={<UsersPage />} />
+                <Route path="users/new" element={<NewUserPage />} />
+                <Route path="users/:id" element={<EditUserPage />} />
+                <Route path="departments" element={<DepartmentsPage />} />
                 <Route path="system-status" element={<StatusPage />} />
               </Route>
               <Route

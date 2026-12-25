@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
@@ -11,7 +12,8 @@ from sqlalchemy.orm import Session
 os.environ["JWT_SECRET"] = "for-automated-tests-only-not-a-real-secret"
 os.environ["COOKIE_SECURE"] = "false"
 
-from app.database.session import url  # noqa: E402
+from app.database.session import get_db, url  # noqa: E402
+from app.main import app  # noqa: E402
 
 TEST_DB = "itsm_test"
 
@@ -50,3 +52,11 @@ def db(test_engine):
         with Session(connection, join_transaction_mode="create_savepoint") as session:
             yield session
         transaction.rollback()
+
+
+@pytest.fixture
+def client(db):
+    """Calls the API without a running server, using the test database."""
+    app.dependency_overrides[get_db] = lambda: db
+    yield TestClient(app)
+    app.dependency_overrides.clear()

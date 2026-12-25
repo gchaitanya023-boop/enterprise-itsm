@@ -1,13 +1,10 @@
 import pytest
 from fastapi import HTTPException
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.api.deps import COOKIE_NAME, require_roles
 from app.core.security import create_token, hash_password
 from app.create_admin import create_admin
-from app.database.session import get_db
-from app.main import app
 from app.models import AuditLog, Role, User
 
 EMAIL = "asha@example.com"
@@ -26,13 +23,6 @@ def user(db):
     db.add(user)
     db.commit()
     return user
-
-
-@pytest.fixture
-def client(db):
-    app.dependency_overrides[get_db] = lambda: db
-    yield TestClient(app)
-    app.dependency_overrides.clear()
 
 
 def login(client, email=EMAIL, password=PASSWORD):
@@ -79,13 +69,14 @@ def test_failed_logins_look_the_same(client, db, user, reason):
 
 
 def test_me_needs_a_valid_token(client, user):
-    good = create_token(user.id)
+    good = create_token(user.id, 1)
     header, claims, signature = good.split(".")
-    other_claims = create_token(user.id + 1).split(".")[1]
+    other_claims = create_token(user.id + 1, 1).split(".")[1]
     bad_tokens = [
         "nonsense",
         f"{header}.{other_claims}.{signature}",  # changed user id
-        create_token(user.id, minutes=-1),  # expired
+        create_token(user.id, 1, minutes=-1),  # expired
+        create_token(user.id, 2),  # different session version
     ]
     assert client.get(f"{API}/me").status_code == 401
     for token in bad_tokens:
