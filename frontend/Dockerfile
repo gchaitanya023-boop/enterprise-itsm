@@ -20,6 +20,7 @@ RUN npm run build
 FROM nginxinc/nginx-unprivileged:stable-alpine AS final
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html
+USER 101
 
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --retries=5 \

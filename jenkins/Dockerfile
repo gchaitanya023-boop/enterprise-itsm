@@ -15,3 +15,7 @@ RUN jenkins-plugin-cli --plugins \
 
 COPY jenkins.yaml /usr/share/jenkins/jenkins.yaml
 ENV CASC_JENKINS_CONFIG=/usr/share/jenkins/jenkins.yaml
+
+USER jenkins
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=5 \
+  CMD ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/login"]
