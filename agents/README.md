@@ -15,6 +15,12 @@ touches the ITSM database.
      This is a search, not a guess. If it finds nothing, it says so.
    - A small AI model on this computer (Ollama) explains the most urgent case. An
      answer that names a CVE or version we did not give it is thrown away.
+3. **Remediation agent**
+   - Makes a short list of safe fixes, for example from `approved_images.json`. The
+     AI only recommends one of them. It never writes code itself.
+   - Shows the exact change and waits. Only typing `APPROVE` makes it, on a new
+     branch. It never touches main and never sends anything to GitHub.
+   - Keeps every decision in `data/decisions.jsonl`, also the rejected ones.
 
 ## Run it (PowerShell, in this folder)
 
@@ -23,8 +29,9 @@ touches the ITSM database.
     .\.venv\Scripts\python.exe -m pytest -q
     .\.venv\Scripts\python.exe -m app triage reports\latest
     .\.venv\Scripts\python.exe -m app investigate reports\latest
+    .\.venv\Scripts\python.exe -m app fix reports\latest
 
-Add `--no-ai` to skip the explanation, or `--code <folder>` to look at other code.
+Add `--no-ai` to `investigate` to skip the explanation, or `--code <folder>` to look at other code.
 The AI needs `ollama pull qwen3.5:2b` once.
 
 `reports` holds the scanner reports. It is not saved to Git.

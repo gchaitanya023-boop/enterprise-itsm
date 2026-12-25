@@ -17,7 +17,10 @@ CASE = Case(
 
 def says(problem, risk="An attacker might run code.", reason="stop"):
     content = json.dumps({"problem": problem, "risk": risk})
-    return lambda messages: {"message": {"content": content}, "done_reason": reason}
+    return lambda messages, shape: {
+        "message": {"content": content},
+        "done_reason": reason,
+    }
 
 
 def test_the_model_gets_the_facts():
@@ -45,9 +48,9 @@ def test_a_good_answer_is_used():
         says("Read more about it at http://example.com today."),
         says("The base image brings an unsafe package.", reason="length"),
         says("", ""),
-        lambda messages: {"message": {"content": "not json"}},
-        lambda messages: {"error": "model not found"},
-        lambda messages: {"message": {"content": "[1]"}},
+        lambda messages, shape: {"message": {"content": "not json"}},
+        lambda messages, shape: {"error": "model not found"},
+        lambda messages, shape: {"message": {"content": "[1]"}},
     ],
 )
 def test_a_bad_answer_is_thrown_away(ask):
@@ -58,7 +61,7 @@ def test_a_bad_answer_is_thrown_away(ask):
 
 
 def test_it_works_without_the_model():
-    def asleep(messages):
+    def asleep(messages, shape):
         raise OSError("connection refused")
 
     answer = explain(CASE, asleep)

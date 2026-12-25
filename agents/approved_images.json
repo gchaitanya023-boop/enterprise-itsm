@@ -1,0 +1,8 @@
+{
+  "nginxinc/nginx-unprivileged": {
+    "use": "nginx/nginx-unprivileged:stable-alpine-slim",
+    "why": "The project moved to this name, and the old one no longer gets updates",
+    "update": "apk upgrade --no-cache",
+    "user": "101"
+  }
+}

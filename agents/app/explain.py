@@ -5,18 +5,11 @@ and only has to explain them. Its answer is checked: one that names a CVE or a
 version that is not in the facts is thrown away.
 """
 
-import json
-import re
-from collections.abc import Callable
 from dataclasses import dataclass
-from urllib.request import Request, urlopen
 
 from app.investigate import Case
+from app.model import Ask, ask, check_text, read_answer
 
-URL = "http://127.0.0.1:11434/api/chat"
-MODEL = "qwen3.5:2b"
-WAIT = 240  # seconds. Loading the model takes most of a minute on a small laptop.
-MAX_WORDS_OUT = 220  # really tokens: small pieces of words
 SHOWN = 3
 
 RULES = (
@@ -55,39 +48,7 @@ def facts(case: Case) -> str:
     return "\n".join(lines)
 
 
-def ask(messages: list[dict]) -> dict:
-    body = {
-        "model": MODEL,
-        "messages": messages,
-        "format": ANSWER,
-        "stream": False,
-        "think": False,  # with thinking on, this small model can go on for minutes
-        "keep_alive": "10m",
-        "options": {"temperature": 0, "num_predict": MAX_WORDS_OUT, "num_ctx": 2048},
-    }
-    headers = {"Content-Type": "application/json"}
-    request = Request(URL, json.dumps(body).encode(), headers)
-    with urlopen(request, timeout=WAIT) as response:
-        return json.load(response)
-
-
-def check(answer: dict, given: str) -> str:
-    """Gives the text, or raises ValueError if the answer cannot be trusted."""
-    if answer.get("done_reason") == "length":
-        raise ValueError("the answer was too long")
-    parts = json.loads(answer["message"]["content"])
-    text = " ".join(str(parts[key]).strip() for key in ("problem", "risk"))
-    if not 20 <= len(text) <= 800:
-        raise ValueError("the answer was too short or too long")
-    if "http" in text.lower():
-        raise ValueError("the answer contains a link")
-    for claim in re.findall(r"CVE-\d+-\d+|\d+(?:\.\d+)+", text, re.IGNORECASE):
-        if claim.upper() not in given.upper():
-            raise ValueError(f"the answer mentions {claim}, which is not in the facts")
-    return text
-
-
-def explain(case: Case, ask: Callable[[list[dict]], dict] = ask) -> Explanation:
+def explain(case: Case, ask: Ask = ask) -> Explanation:
     """Never fails: without a good AI answer, fixed text is used instead."""
     given = facts(case)
     messages = [
@@ -95,7 +56,9 @@ def explain(case: Case, ask: Callable[[list[dict]], dict] = ask) -> Explanation:
         {"role": "user", "content": f"FACTS\n{given}"},
     ]
     try:
-        return Explanation(check(ask(messages), given), by_ai=True)
+        parts = read_answer(ask(messages, ANSWER))
+        text = " ".join(str(parts[key]).strip() for key in ("problem", "risk"))
+        return Explanation(check_text(text, given), by_ai=True)
     except OSError as problem:
         note = f"the AI model did not answer ({problem})"
     except (ValueError, KeyError, TypeError, AttributeError) as problem:

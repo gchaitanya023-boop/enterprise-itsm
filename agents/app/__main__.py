@@ -2,15 +2,19 @@
 
 python -m app triage reports/latest
 python -m app investigate reports/latest
+python -m app fix reports/latest
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-from app.explain import MODEL, explain
+from app.apply import ApplyError, apply, check_ready, git, remember
+from app.explain import explain
 from app.findings import ReportError, read_reports
 from app.investigate import Case, investigate
+from app.model import MODEL
+from app.remediate import options_for, recommend
 from app.threats import load_threats
 from app.triage import Problem, triage
 
@@ -80,12 +84,60 @@ def show_case(number: int, case: Case, use_ai: bool) -> None:
             print(f"      Instead: {answer.text}")
 
 
+def fix(case: Case, code: Path) -> int:
+    """Suggests a fix for one case, and makes it only if a person says yes."""
+    show_case(1, case, use_ai=False)
+    options = options_for(case)
+    if not options:
+        print("\nThere is no safe automatic fix for this. A person has to do it.")
+        return 0
+    check_ready(code)
+    print("\nSafe fixes:")
+    for option in options:
+        print(f"  - {option.name}: {option.title}")
+    print("\nAsking the AI model which one is best...", flush=True)
+    advice = recommend(case, options)
+    chosen = advice.option
+    if advice.by_ai:
+        print(f"AI ({MODEL}) recommends {chosen.name}: {advice.reason}")
+    else:
+        print(f"Fixed rules recommend {chosen.name}, because {advice.note}")
+    print(f"\nChange in {case.cause.file}, line {case.cause.line}:")
+    print(f"  - {chosen.old}")
+    for line in chosen.new:
+        print(f"  + {line}")
+
+    try:
+        said = input("\nType APPROVE to make this change. Anything else rejects it: ")
+    except EOFError:  # nobody is there to answer
+        said = ""
+    approved = said.strip() == "APPROVE"
+    person = git(code, "config", "user.name")
+    remember(
+        HERE / "data" / "decisions.jsonl",
+        approved=approved,
+        person=person,
+        file=case.cause.file,
+        option=chosen.name,
+        recommended_by=MODEL if advice.by_ai else "fixed rules",
+        reason=advice.reason,
+    )
+    if not approved:
+        print("REJECTED. Nothing was changed.")
+        return 0
+    branch = apply(code, case.cause, chosen, person)
+    print(f"DONE. Approved by {person}. The change is on the branch {branch}")
+    print("It is not on main and not on GitHub. The next step is to scan it again.")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m app", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for name, text in {
         "triage": "what to fix first",
         "investigate": "which line of code it comes from, explained by AI",
+        "fix": "suggests a fix for the first case, and asks you before changing it",
     }.items():
         command = commands.add_parser(name, help=text)
         command.add_argument("reports", type=Path, help="folder with scanner reports")
@@ -107,6 +159,15 @@ def main() -> int:
         print(f"STOP: there is no folder {given.code}")
         return 2
     cases = investigate(problems, given.code)
+    if given.command == "fix":
+        if not cases:
+            print("There is nothing to fix")
+            return 0
+        try:
+            return fix(cases[0], given.code)
+        except ApplyError as problem:
+            print(f"STOP: {problem}")
+            return 2
     print(f"They come from {len(cases)} place(s) in the code")
     for number, case in enumerate(cases[:SHOWN], start=1):
         # The model is slow here, so it only explains the most urgent case.
