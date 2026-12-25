@@ -78,7 +78,7 @@ It needs two more lines in `.env`:
 - `JENKINS_ADMIN_PASSWORD`: a password that you choose
 - `GITHUB_TOKEN`: a fine-grained token with read-only access to the contents of this repository only
 
-Open http://localhost:8080 and sign in as `admin`. Jenkins looks for new commits every 5 minutes.
+Open http://localhost:8090 and sign in as `admin`. Jenkins looks for new commits every 5 minutes.
 Stop it with `docker compose -f jenkins/docker-compose.yml --env-file .env down`.
 
 ## Working with Git
