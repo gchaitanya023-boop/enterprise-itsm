@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { configure, render } from '@testing-library/react'
 import { AxiosError } from 'axios'
 import type { AxiosResponse } from 'axios'
 import { vi } from 'vitest'
@@ -7,6 +7,10 @@ import type { Role } from './api'
 import App from './App'
 
 // Helpers shared by the test files.
+
+// Jenkins is slower than a normal run, so wait up to 10 seconds, not 1.
+// Tests still go on as soon as the page is ready.
+configure({ asyncUtilTimeout: 10_000 })
 
 export const person = (role: Role) => ({
   id: 1,
