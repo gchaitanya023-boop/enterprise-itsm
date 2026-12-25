@@ -1,11 +1,8 @@
 import pytest
-from fastapi.testclient import TestClient
+from helpers import add_user, signed_in
 from sqlalchemy import select
 
-from app.api.deps import COOKIE_NAME
-from app.core.security import create_token
-from app.main import app
-from app.models import AuditLog, Department, Role, User
+from app.models import AuditLog, Department, Role
 
 USERS = "/api/v1/users"
 DEPARTMENTS = "/api/v1/departments"
@@ -17,18 +14,6 @@ NEW_USER = {
     "role": "agent",
     "department_id": None,
 }
-
-
-def add_user(db, email, role=Role.EMPLOYEE, name="Someone"):
-    user = User(email=email, full_name=name, password_hash="unused", role=role)
-    db.add(user)
-    db.commit()
-    return user
-
-
-def signed_in(user):
-    token = create_token(user.id, user.session_version)
-    return TestClient(app, cookies={COOKIE_NAME: token})
 
 
 @pytest.fixture

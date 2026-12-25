@@ -2,6 +2,28 @@
 
 from app.models.audit_log import AuditLog
 from app.models.department import Department
-from app.models.user import Role, User
+from app.models.incident import (
+    Category,
+    Impact,
+    Incident,
+    IncidentComment,
+    IncidentStatus,
+    Priority,
+    Urgency,
+)
+from app.models.user import STAFF, Role, User
 
-__all__ = ["AuditLog", "Department", "Role", "User"]
+__all__ = [
+    "STAFF",
+    "AuditLog",
+    "Category",
+    "Department",
+    "Impact",
+    "Incident",
+    "IncidentComment",
+    "IncidentStatus",
+    "Priority",
+    "Role",
+    "Urgency",
+    "User",
+]
