@@ -15,6 +15,12 @@ pipeline {
 
     environment {
         COMPOSE = 'docker compose -f docker-compose.ci.yml'
+        // Exact versions, because a scanner can be attacked too: in March 2026,
+        // hacked copies of Trivy were published under the tag "latest".
+        GITLEAKS = 'zricethezav/gitleaks:v8.30.1'
+        CHECKOV = 'bridgecrew/checkov:3.2.510'
+        TRIVY = 'aquasec/trivy:0.76.2'
+
         // Not a real secret: it signs logins only inside this short-lived test copy.
         CI_JWT_SECRET = "throwaway-signing-key-for-test-build-${env.BUILD_NUMBER}"
     }
@@ -28,6 +34,31 @@ pipeline {
                     $COMPOSE --profile test down -v --remove-orphans
                     rm -rf reports && mkdir reports
                 '''
+            }
+        }
+
+        // The security stages turn red when they find something, but the build goes
+        // on, so that one run shows every problem.
+        stage('Secrets: Gitleaks') {
+            steps {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                    sh '''
+                        sh scripts/ci/scan.sh gitleaks . -- $GITLEAKS git /src --redact --verbose \
+                            --report-format json --report-path /tmp/reports/gitleaks.json
+                    '''
+                }
+            }
+        }
+
+        stage('Settings: Checkov') {
+            steps {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                    sh '''
+                        sh scripts/ci/scan.sh checkov . -- $CHECKOV --directory /src --compact --quiet \
+                            --framework dockerfile kubernetes terraform \
+                            --output cli --output json --output-file-path console,/tmp/reports/checkov.json
+                    '''
+                }
             }
         }
 
@@ -63,6 +94,28 @@ pipeline {
             }
         }
 
+        stage('Security holes: Trivy') {
+            steps {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                    sh '''
+                        rm -rf scan && mkdir -p scan/libraries
+                        cp backend/requirements.txt frontend/package.json frontend/package-lock.json scan/libraries/
+                        cp scripts/ci/trivy.sh scan/
+                        docker save itsm-backend:ci -o scan/backend.tar
+                        docker save itsm-frontend:ci -o scan/frontend.tar
+                        sh scripts/ci/scan.sh trivy scan \
+                            --entrypoint sh --volume itsm-ci-trivy-cache:/root/.cache/trivy \
+                            -- $TRIVY /src/trivy.sh
+                    '''
+                }
+            }
+            post {
+                always {
+                    sh 'rm -rf scan'
+                }
+            }
+        }
+
         // Start the finished images and ask for a page through all three parts:
         // nginx, then the API, then the database.
         stage('Smoke test') {
@@ -80,6 +133,7 @@ pipeline {
 
     post {
         always {
+            archiveArtifacts artifacts: 'reports/*', allowEmptyArchive: true
             sh '''
                 docker rm -f itsm-ci-backend-tests itsm-ci-frontend-tests 2>/dev/null || true
                 $COMPOSE --profile test down -v --remove-orphans || true

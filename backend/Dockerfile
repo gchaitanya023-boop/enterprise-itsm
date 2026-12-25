@@ -25,6 +25,8 @@ CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml=/tmp/
 
 
 FROM base AS final
+# pip is needed only to build the image. Without it there is less to attack.
+RUN python -m pip uninstall --yes pip
 USER 10001
 
 EXPOSE 8000

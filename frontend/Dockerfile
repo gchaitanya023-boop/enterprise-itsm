@@ -17,9 +17,13 @@ RUN npm run build
 
 
 # A small web server that holds only those files. It does not run as root.
-FROM nginxinc/nginx-unprivileged:stable-alpine AS final
+# "slim" leaves out extra packages that we do not use, and their security holes.
+FROM nginx/nginx-unprivileged:stable-alpine-slim AS final
+USER root
+RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html
+USER 101
 
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --retries=5 \
