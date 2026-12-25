@@ -1,4 +1,4 @@
-# Enterprise ITSM (milestone M1: skeleton)
+# Enterprise ITSM
 
 All commands are PowerShell, run from the project folder.
 
@@ -52,22 +52,32 @@ Open http://127.0.0.1:8000/docs
 
 Open http://localhost:5173 and sign in with the administrator from step 3. **System status** should say the API and database are connected.
 
-## 5. Share through GitHub (Developer 1, once)
+## 5. Run the whole app in Docker
 
-Create an empty private repository on GitHub, then:
+Steps 3 and 4 are for development. For a demonstration, this builds and starts everything:
 
-    git init -b main
-    git add .
-    git status            # .env must NOT be listed
-    git commit -m "chore: project skeleton"
-    git remote add origin <your repository URL>
-    git push -u origin main
+    docker compose --profile app up -d --build --wait
 
-Developer 2 runs `git clone <URL>` and follows steps 1 to 4.
+Open http://localhost:3000. The database is the same one, so your users and incidents are there too.
+
+Stop it with `docker compose --profile app down`. Never add `-v`, which deletes the database.
+
+Optional example users and incidents, for demonstrations only:
+
+    docker compose --profile app exec backend python -m app.demo
+
+## Working with Git
+
+Start each piece of work on its own branch, push it, merge the pull request on GitHub, and then:
+
+    git switch main
+    git pull
+    git switch -c feature/<next-piece>
 
 ## Progress
 
-- [x] M0 plan
-- [ ] M1 skeleton (done when it runs on both laptops)
-- [ ] M2 login, users, roles, audit (adds Alembic migrations)
-- [ ] M3 to M10, as in the Phase 1 plan
+- [x] Plan and project skeleton
+- [x] Login, users, roles, departments and audit log
+- [x] Incidents, SLA timers, escalation and dashboard
+- [ ] Docker, Jenkins, security scans, Kubernetes and Terraform
+- [ ] Service requests, knowledge base and notifications, if time allows
