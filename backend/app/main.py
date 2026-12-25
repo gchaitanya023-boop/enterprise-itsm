@@ -1,0 +1,25 @@
+import logging
+
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.database.session import engine
+
+app = FastAPI(title="Enterprise ITSM API", version="0.1.0")
+
+
+@app.get("/api/v1/health/live")
+def live():
+    return {"status": "ok"}
+
+
+@app.get("/api/v1/health/ready")
+def ready():
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        logging.exception("Database check failed")
+        raise HTTPException(503, "Database unavailable")
+    return {"status": "ok"}
