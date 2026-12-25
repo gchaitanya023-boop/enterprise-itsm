@@ -4,9 +4,11 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api import auth
 from app.database.session import engine
 
 app = FastAPI(title="Enterprise ITSM API", version="0.1.0")
+app.include_router(auth.router, prefix="/api/v1")
 
 
 @app.get("/api/v1/health/live")

@@ -21,7 +21,10 @@ PostgreSQL runs inside Docker, so there is nothing else to install.
 
     Copy-Item .env.example .env
     notepad .env          # set POSTGRES_PASSWORD, then save
+    Add-Content .env "`nJWT_SECRET=$(py -3.13 -c 'import secrets; print(secrets.token_hex(32))')"
     docker compose up -d --wait
+
+Run the `Add-Content` line only once. It adds a random key that signs login tokens.
 
 ## 3. Backend (terminal 1)
 
@@ -30,10 +33,13 @@ PostgreSQL runs inside Docker, so there is nothing else to install.
     .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
     .\.venv\Scripts\python.exe -m alembic upgrade head
     .\.venv\Scripts\python.exe -m pytest
+    .\.venv\Scripts\python.exe -m app.create_admin
     .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 
 `alembic upgrade head` creates or updates the tables. After every `git pull`, repeat it and the `pip install` line.
 The tests need the database running. They use a separate database, `itsm_test`.
+
+`app.create_admin` asks for an email, name and password, and creates your first administrator.
 
 Open http://127.0.0.1:8000/docs
 
