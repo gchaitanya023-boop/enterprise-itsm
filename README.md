@@ -66,6 +66,21 @@ Optional example users and incidents, for demonstrations only:
 
     docker compose --profile app exec backend python -m app.demo
 
+## 6. Jenkins
+
+Jenkins tests and builds every push to GitHub. On a laptop with 8 GB of memory, stop the app first:
+
+    docker compose --profile app down
+    docker compose -f jenkins/docker-compose.yml --env-file .env up -d --build
+
+It needs two more lines in `.env`:
+
+- `JENKINS_ADMIN_PASSWORD`: a password that you choose
+- `GITHUB_TOKEN`: a fine-grained token with read-only access to the contents of this repository only
+
+Open http://localhost:8090 and sign in as `admin`. Jenkins looks for new commits every 5 minutes.
+Stop it with `docker compose -f jenkins/docker-compose.yml --env-file .env down`.
+
 ## Working with Git
 
 Start each piece of work on its own branch, push it, merge the pull request on GitHub, and then:
@@ -79,5 +94,6 @@ Start each piece of work on its own branch, push it, merge the pull request on G
 - [x] Plan and project skeleton
 - [x] Login, users, roles, departments and audit log
 - [x] Incidents, SLA timers, escalation and dashboard
-- [ ] Docker, Jenkins, security scans, Kubernetes and Terraform
+- [x] Docker images
+- [ ] Jenkins, security scans, Kubernetes and Terraform
 - [ ] Service requests, knowledge base and notifications, if time allows

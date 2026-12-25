@@ -1,13 +1,23 @@
-# Stage 1: turn the React code into plain files. Node is needed only here.
-FROM node:24-slim AS build
+# The source code and its libraries. Node is needed only for building and testing.
+FROM node:24-slim AS source
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+
+
+# Only Jenkins builds this stage.
+FROM source AS test
+CMD ["npx", "vitest", "run", "--reporter=default", "--reporter=junit", "--outputFile.junit=/tmp/reports/frontend.xml"]
+
+
+# Turn the React code into plain files.
+FROM source AS build
 RUN npm run build
 
-# Stage 2: a small web server that holds only those files. It does not run as root.
-FROM nginxinc/nginx-unprivileged:stable-alpine
+
+# A small web server that holds only those files. It does not run as root.
+FROM nginxinc/nginx-unprivileged:stable-alpine AS final
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html
 

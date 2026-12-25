@@ -1,0 +1,58 @@
+# Used only by the Jenkinsfile. It is separate from your own app: another project
+# name, no open ports, and a database in memory that vanishes after each build.
+name: itsm-ci
+
+x-database: &database
+  POSTGRES_USER: itsm
+  POSTGRES_DB: itsm
+  DB_HOST: db
+  DB_PORT: 5432
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: itsm
+      POSTGRES_DB: itsm
+      POSTGRES_HOST_AUTH_METHOD: trust # no password: nothing outside can reach it
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U itsm -d itsm"]
+      interval: 2s
+      retries: 30
+
+  backend-tests:
+    profiles: [test]
+    build:
+      context: ./backend
+      target: test
+    image: itsm-backend:ci-test
+    environment: *database
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend-tests:
+    profiles: [test]
+    build:
+      context: ./frontend
+      target: test
+    image: itsm-frontend:ci-test
+
+  backend:
+    build: ./backend
+    image: itsm-backend:ci
+    command: sh -c "python -m alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    environment:
+      <<: *database
+      JWT_SECRET: ${CI_JWT_SECRET:?The Jenkinsfile sets this}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    image: itsm-frontend:ci
+    depends_on:
+      backend:
+        condition: service_healthy

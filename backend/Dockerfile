@@ -1,4 +1,4 @@
-FROM python:3.13-slim
+FROM python:3.13-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
@@ -13,6 +13,18 @@ COPY app app
 
 # If someone breaks into the app, they do not become the container's root user.
 RUN useradd --no-create-home --uid 10001 itsm
+
+
+# Only Jenkins builds this stage. The tests are not part of the finished image.
+FROM base AS test
+COPY requirements-dev.txt pytest.ini ./
+RUN pip install --no-cache-dir -r requirements-dev.txt
+COPY tests tests
+USER 10001
+CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml=/tmp/reports/backend.xml"]
+
+
+FROM base AS final
 USER 10001
 
 EXPOSE 8000

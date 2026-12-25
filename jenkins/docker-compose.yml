@@ -1,0 +1,29 @@
+# Start: docker compose -f jenkins/docker-compose.yml --env-file .env up -d --build
+# Stop:  docker compose -f jenkins/docker-compose.yml --env-file .env down
+name: itsm-jenkins
+
+services:
+  jenkins:
+    build: .
+    image: itsm-jenkins:local
+    ports: ["127.0.0.1:8090:8080"]
+    environment:
+      # Skip the setup wizard, and stay small enough for a laptop with 8 GB.
+      JAVA_OPTS: -Djenkins.install.runSetupWizard=false -Xmx768m
+    mem_limit: 1400m
+    volumes:
+      - home:/var/jenkins_home
+      # Lets Jenkins use Docker on this laptop. Whoever controls Jenkins therefore
+      # controls Docker, so it is open only to this laptop and needs a password.
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add: ["0"]
+    secrets: [JENKINS_ADMIN_PASSWORD, GITHUB_TOKEN]
+
+secrets:
+  JENKINS_ADMIN_PASSWORD:
+    environment: JENKINS_ADMIN_PASSWORD
+  GITHUB_TOKEN:
+    environment: GITHUB_TOKEN
+
+volumes:
+  home:

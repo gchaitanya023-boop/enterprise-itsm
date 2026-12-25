@@ -1,0 +1,50 @@
+# The complete Jenkins setup as code, so there is nothing to click together.
+# The ${...} values come from the secrets in docker-compose.yml.
+jenkins:
+  systemMessage: "Enterprise ITSM: tests and builds every push"
+  numExecutors: 1
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - usernamePassword:
+              scope: GLOBAL
+              id: github
+              description: Read-only access to the repository
+              username: x-access-token
+              password: ${GITHUB_TOKEN}
+
+unclassified:
+  location:
+    url: http://localhost:8090/
+
+jobs:
+  - script: |
+      pipelineJob('enterprise-itsm') {
+        description('Runs the Jenkinsfile of the newest commit on main and feature branches.')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('https://github.com/gchaitanya023-boop/enterprise-itsm.git')
+                  credentials('github')
+                }
+                branches('*/main', '*/feature/**')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }
