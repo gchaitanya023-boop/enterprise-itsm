@@ -25,11 +25,22 @@ touches the ITSM database.
    - Builds the fixed image, scans it again with Trivy, and compares both reports:
      what is gone, what is left, and what is new. The scanner decides, not the AI.
 
+LangGraph joins the four agents into one workflow:
+
+    triage -> investigate -> remediate -> a person answers -> apply -> validate
+
+At the question, the run is saved in `data/runs.sqlite`. It can be answered later,
+even after a restart. No path goes around the person.
+
 ## Run it (PowerShell, in this folder)
 
     python -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r requirements.txt
     .\.venv\Scripts\python.exe -m pytest -q
+    .\.venv\Scripts\python.exe -m app run reports\latest
+
+Or one agent at a time:
+
     .\.venv\Scripts\python.exe -m app triage reports\latest
     .\.venv\Scripts\python.exe -m app investigate reports\latest
     .\.venv\Scripts\python.exe -m app fix reports\latest

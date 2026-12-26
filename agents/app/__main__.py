@@ -1,5 +1,8 @@
-"""Finds out what to fix first, and where it comes from.
+"""Finds security problems in the scanner reports, and fixes them with your approval.
 
+python -m app run reports/latest      all agents, one after the other
+
+Or one agent at a time:
 python -m app triage reports/latest
 python -m app investigate reports/latest
 python -m app fix reports/latest
@@ -16,9 +19,10 @@ from app.findings import Finding, ReportError, read_reports
 from app.investigate import Case, investigate
 from app.model import MODEL
 from app.remediate import options_for, recommend
+from app.show import show_check, show_step
 from app.threats import load_threats
 from app.triage import Problem, triage
-from app.verify import VerifyError, about, approved_file, compare, scan_again
+from app.verify import VerifyError, prove, scan_again
 
 HERE = Path(__file__).resolve().parent.parent
 SHOWN = 10
@@ -135,38 +139,60 @@ def fix(case: Case, code: Path) -> int:
 
 
 def verify(findings: list[Finding], code: Path) -> int:
-    """Scans the fixed code again, and says honestly what is gone and what is not."""
-    branch, file = approved_file(code)
-    before = about(findings, file)
-    if not before:
-        raise VerifyError(f"These reports say nothing about {file}")
-    print(f"Checking the approved fix on {branch}")
-    result = compare(before, scan_again(code, file, HERE / "data" / "check"))
-    print(f"\n{result.verdict}")
-    print(f"  Before: {len(before)} finding(s)")
-    print(f"  Gone:   {len(result.gone)}")
-    print(f"  Left:   {len(result.left)}")
-    print(f"  New:    {len(result.new)}")
-    for finding in (result.left + result.new)[:SHOWN]:
-        print(f"  - {finding.severity} {finding.package}: {finding.rule}")
-    remember(
-        HERE / "data" / "checks.jsonl",
-        verdict=result.verdict,
-        branch=branch,
-        file=file,
-        before=len(before),
-        gone=len(result.gone),
-        left=len(result.left),
-        new=len(result.new),
-    )
-    print("This counts HIGH and CRITICAL holes that have a fix, as Jenkins does.")
-    return 0 if result.verdict == "FIXED" else 1
+    check = prove(findings, code, HERE / "data" / "check", scan_again)
+    remember(HERE / "data" / "checks.jsonl", **check)
+    show_check(check)
+    return 0 if check["verdict"] == "FIXED" else 1
+
+
+def decide(graph, run: str, code: Path) -> int:
+    """Asks the person. Without an answer, the run stays saved and keeps waiting."""
+    print(f"\nThis run is saved as {run}. The last step needs Docker Desktop.")
+    try:
+        said = input("Type APPROVE or REJECT, or press Enter to decide later: ")
+    except EOFError:  # nobody is there to answer
+        said = ""
+    said = said.strip()
+    if said not in ("APPROVE", "REJECT"):
+        print(f"Not decided. To go on later: python -m app resume {run}")
+        return 0
+    from app.workflow import answer
+
+    person = git(code, "config", "user.name")
+    state = answer(graph, run, said == "APPROVE", person, show_step)
+    return 0 if state["outcome"] in ("FIXED", "REJECTED") else 1
+
+
+def run_all(given: argparse.Namespace) -> int:
+    # Loaded only when needed: LangGraph takes a few seconds to start.
+    from app.workflow import open_workflow, start
+
+    with open_workflow(HERE / "data") as graph:
+        run, state = start(graph, given.reports, given.code, show_step)
+        if state.get("outcome"):
+            return 2 if state["outcome"] == "STOP" else 0
+        return decide(graph, run, given.code)
+
+
+def resume(run: str) -> int:
+    from app.workflow import open_workflow, waiting
+
+    with open_workflow(HERE / "data") as graph:
+        state = waiting(graph, run)
+        if state is None:
+            print(f"STOP: no run {run} is waiting for an answer")
+            return 2
+        show_step("remediate", state)
+        return decide(graph, run, Path(state["code"]))
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m app", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    command = commands.add_parser("resume", help="answer a run that is still waiting")
+    command.add_argument("run", help="the number that the run command showed")
     for name, text in {
+        "run": "all agents, one after the other. Asks before it changes anything",
         "triage": "what to fix first",
         "investigate": "which line of code it comes from, explained by AI",
         "fix": "suggests a fix for the first case, and asks you before changing it",
@@ -185,6 +211,10 @@ def main() -> int:
     given = parser.parse_args()
 
     try:
+        if given.command == "run":
+            return run_all(given)
+        if given.command == "resume":
+            return resume(given.run)
         if given.command == "verify":
             return verify(read_reports(given.reports)[1], given.code)
         problems = load(given.reports)

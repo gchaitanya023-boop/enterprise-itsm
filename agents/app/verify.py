@@ -6,6 +6,7 @@ two reports. The scanner decides, not the AI and not the agent that made the fix
 
 import json
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -114,3 +115,28 @@ def scan_again(code: Path, file: str, work: Path) -> list[Finding]:
         raise VerifyError(f"The new report cannot be read: {problem!r}") from problem
     finally:
         saved.unlink(missing_ok=True)
+
+
+Scan = Callable[[Path, str, Path], list[Finding]]
+
+
+def prove(
+    findings: list[Finding], code: Path, work: Path, scan: Scan = scan_again
+) -> dict:
+    """Scans the fixed code again, and tells what is gone and what is not."""
+    branch, file = approved_file(code)
+    before = about(findings, file)
+    if not before:
+        raise VerifyError(f"These reports say nothing about {file}")
+    result = compare(before, scan(code, file, work))
+    still_open = result.left + result.new
+    return {
+        "verdict": result.verdict,
+        "branch": branch,
+        "file": file,
+        "before": len(before),
+        "gone": len(result.gone),
+        "left": len(result.left),
+        "new": len(result.new),
+        "open": [f"{f.severity} {f.package}: {f.rule}" for f in still_open],
+    }

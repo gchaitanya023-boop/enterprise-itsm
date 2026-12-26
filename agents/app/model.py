@@ -45,3 +45,15 @@ def check_text(text: str, given: str) -> str:
         if claim.upper() not in given.upper():
             raise ValueError(f"the answer mentions {claim}, which is not in the facts")
     return text
+
+
+def unload() -> None:
+    """Frees about 2 GB of memory, which the next step needs."""
+    body = {"model": MODEL, "messages": [], "keep_alive": 0}
+    headers = {"Content-Type": "application/json"}
+    request = Request(URL, json.dumps(body).encode(), headers)
+    try:
+        with urlopen(request, timeout=10):
+            pass
+    except OSError:
+        pass  # Ollama is not running, so there is nothing to free
