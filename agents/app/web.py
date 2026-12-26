@@ -48,6 +48,8 @@ def now() -> str:
 class Desk:
     """Knows all runs. Works on one at a time, because the AI needs the memory."""
 
+    saved_only = False
+
     def __init__(self, code: Path, reports: Path, data: Path, **parts):
         self.code, self.reports, self.data, self.parts = code, reports, data, parts
         self.lock = threading.RLock()
@@ -147,6 +149,42 @@ class Desk:
             git(self.code, "switch", "--detach", "HEAD~1")
 
 
+class SavedDesk(Desk):
+    """Only shows runs that were saved before. It can never start or change one."""
+
+    saved_only = True
+
+    def __init__(self, folder: Path):
+        self.lock = threading.RLock()
+        self.worker = None
+        self.runs = {}
+        for path in sorted(folder.glob("*.json")):
+            record = json.loads(path.read_text(encoding="utf-8"))
+            self.runs[record["id"]] = record
+
+    def refuse(self, *_: object) -> None:
+        raise Busy("This page only shows saved results")
+
+    start = answer = go_back = refuse
+
+
+def keep(data: Path, folder: Path) -> list[str]:
+    """Copies the newest run of each outcome, to show them on another computer."""
+    newest = {}
+    for path in sorted((data / "runs").glob("*.json")):
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if record["status"] == "done":
+            newest[record["state"]["outcome"]] = (path.name, record)
+    if newest:
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.glob("*.json"):
+            old.unlink()
+    for name, record in newest.values():
+        text = json.dumps(record, indent=1)
+        (folder / name).write_text(text + "\n", encoding="utf-8")
+    return [f"{outcome}: {name}" for outcome, (name, _) in newest.items()]
+
+
 class NewRun(BaseModel):
     reports: str
 
@@ -191,7 +229,10 @@ def create_app(desk: Desk) -> FastAPI:
 
     @app.get("/api/status")
     def status():
+        if desk.saved_only:
+            return {"saved_only": True, "busy": False}
         return {
+            "saved_only": False,
             **programs(),
             "code": desk.place(),
             "reports": desk.names(),

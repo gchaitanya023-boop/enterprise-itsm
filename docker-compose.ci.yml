@@ -41,7 +41,9 @@ services:
 
   agents-tests:
     profiles: [test]
-    build: ./agents
+    build:
+      context: ./agents
+      target: test
     image: itsm-agents:ci-test
 
   backend:

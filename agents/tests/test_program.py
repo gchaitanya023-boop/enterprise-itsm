@@ -33,3 +33,9 @@ def test_every_command_starts(
     monkeypatch.setattr(sys, "argv", ["app", command, str(tmp_path), *options])
     assert program.main() == status
     assert said in capsys.readouterr().out
+
+
+def test_the_page_with_buttons_is_never_open_to_others(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["app", "web", "--host", "0.0.0.0"])
+    assert program.main() == 2
+    assert "STOP" in capsys.readouterr().out
