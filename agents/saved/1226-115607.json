@@ -1,0 +1,88 @@
+{
+ "id": "1226-115607",
+ "reports": "old-nginx",
+ "started": "2026-12-26T06:26:07+00:00",
+ "status": "done",
+ "agent": null,
+ "state": {
+  "summary": {
+   "findings": 39,
+   "problems": 15,
+   "missing": [],
+   "first": [
+    "[NOW] brotli-libs: Attackers are using this hole right now (CISA KEV)",
+    "[NOW] nginx: Critical severity",
+    "[NOW] libxslt: Attackers are using this hole right now (CISA KEV)"
+   ]
+  },
+  "case": {
+   "file": "frontend/Dockerfile",
+   "line": 20,
+   "text": "FROM nginxinc/nginx-unprivileged:stable-alpine AS final",
+   "why": "This line chooses the base image, which brings the package along",
+   "holes": 39
+  },
+  "explanation": {
+   "text": "The Dockerfile uses a vulnerable nginx image that allows Out-of-Bounds Write and flow control window overflow, while another component has a Use after free vulnerability. Attackers can exploit these flaws to write data outside memory bounds or cause the application to crash unexpectedly.",
+   "by": "AI (qwen3.5:2b)"
+  },
+  "options": [
+   {
+    "name": "new-image-and-updates",
+    "title": "Use the approved image, and install the newest updates",
+    "effect": "The project moved to this name, and the old one no longer gets updates. Updates also solve holes found after it was made",
+    "old": "FROM nginxinc/nginx-unprivileged:stable-alpine AS final",
+    "new": [
+     "FROM nginx/nginx-unprivileged:stable-alpine-slim AS final",
+     "USER root",
+     "RUN apk upgrade --no-cache",
+     "USER 101"
+    ]
+   },
+   {
+    "name": "new-image",
+    "title": "Use the approved image",
+    "effect": "The project moved to this name, and the old one no longer gets updates. Holes found after it was made stay open",
+    "old": "FROM nginxinc/nginx-unprivileged:stable-alpine AS final",
+    "new": [
+     "FROM nginx/nginx-unprivileged:stable-alpine-slim AS final"
+    ]
+   },
+   {
+    "name": "updates-only",
+    "title": "Keep the image, and install the newest updates",
+    "effect": "Solves the known holes, but keeps an image that we did not approve",
+    "old": "FROM nginxinc/nginx-unprivileged:stable-alpine AS final",
+    "new": [
+     "FROM nginxinc/nginx-unprivileged:stable-alpine AS final",
+     "USER root",
+     "RUN apk upgrade --no-cache",
+     "USER 101"
+    ]
+   }
+  ],
+  "advice": {
+   "option": "new-image-and-updates",
+   "reason": "This option addresses both the specific security holes (Brotli decoder overflow, NGINX flow control, and Use after free) by updating to approved images and installing the newest updates, which inherently fixes vulnerabilities found in older versions.",
+   "by": "AI (qwen3.5:2b)"
+  },
+  "decision": {
+   "approved": true,
+   "person": "gchaitanya023-boop"
+  },
+  "branch": "fix/agent-new-image-and-updates-1226-115824",
+  "check": {
+   "verdict": "FIXED",
+   "branch": "fix/agent-new-image-and-updates-1226-115824",
+   "file": "frontend/Dockerfile",
+   "before": 39,
+   "gone": 39,
+   "left": 0,
+   "new": 0,
+   "open": []
+  },
+  "outcome": "FIXED",
+  "note": "39 of 39 finding(s) are gone"
+ },
+ "updated": "2026-12-26T06:29:14+00:00"
+}

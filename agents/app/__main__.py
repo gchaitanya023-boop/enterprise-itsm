@@ -191,16 +191,31 @@ def resume(run: str) -> int:
         return decide(graph, run, Path(state["code"]))
 
 
-def web(code: Path, port: int) -> int:
+def web(given: argparse.Namespace) -> int:
     import uvicorn
 
-    from app.web import Desk, create_app
+    from app.web import Desk, SavedDesk, create_app
 
-    desk = Desk(code.resolve(), HERE / "reports", HERE / "data")
-    print(f"Open http://localhost:{port} in your browser. Ctrl + C stops it.")
-    # Only this computer can open the page, because it has no sign-in of its own.
-    uvicorn.run(create_app(desk), host="127.0.0.1", port=port, log_level="warning")
+    if given.saved:
+        desk = SavedDesk(HERE / "saved")
+    elif given.host != "127.0.0.1":
+        # The page has no sign-in, so nobody else may reach its buttons.
+        print("STOP: another --host is only allowed together with --saved")
+        return 2
+    else:
+        desk = Desk(given.code.resolve(), HERE / "reports", HERE / "data")
+    print(f"Open http://localhost:{given.port} in your browser. Ctrl + C stops it.")
+    app = create_app(desk)
+    uvicorn.run(app, host=given.host, port=given.port, log_level="warning")
     return 0
+
+
+def keep_runs() -> int:
+    from app.web import keep
+
+    kept = keep(HERE / "data", HERE / "saved")
+    print("\n".join(kept) or "There are no finished runs from the web page yet")
+    return 0 if kept else 1
 
 
 def main() -> int:
@@ -211,6 +226,9 @@ def main() -> int:
         "--code", type=Path, default=HERE.parent, help="project folder"
     )
     command.add_argument("--port", type=int, default=8100)
+    command.add_argument("--host", default="127.0.0.1")
+    command.add_argument("--saved", action="store_true", help="only show saved runs")
+    commands.add_parser("keep", help="save the newest runs, to show them elsewhere")
     command = commands.add_parser("resume", help="answer a run that is still waiting")
     command.add_argument("run", help="the number that the run command showed")
     for name, text in {
@@ -233,7 +251,9 @@ def main() -> int:
     given = parser.parse_args()
 
     if given.command == "web":
-        return web(given.code, given.port)
+        return web(given)
+    if given.command == "keep":
+        return keep_runs()
     try:
         if given.command == "run":
             return run_all(given)

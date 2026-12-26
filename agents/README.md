@@ -35,7 +35,7 @@ even after a restart. No path goes around the person.
 ## Run it (PowerShell, in this folder)
 
     python -m venv .venv
-    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+    .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
     .\.venv\Scripts\python.exe -m pytest -q
     .\.venv\Scripts\python.exe -m app web
 
@@ -55,5 +55,24 @@ Add `--no-ai` to `investigate` to skip the explanation, or `--code <folder>` to 
 The AI needs `ollama pull qwen3.5:2b` once. `verify` needs Docker instead.
 
 `reports` holds the scanner reports. It is not saved to Git.
+
+## Show it on another computer
+
+1. Finish some runs on the web page, then run `python -m app keep`. It copies the
+   newest run of each outcome to `saved`, which becomes part of the image.
+2. Build and push the images, with your own Docker Hub name:
+
+       docker build -t NAME/devsecops-backend:demo ..\backend
+       docker build -t NAME/devsecops-frontend:demo ..\frontend
+       docker build -t NAME/devsecops-agents:demo .
+       docker push NAME/devsecops-backend:demo    # and the other two
+
+3. On an empty Ubuntu server:
+
+       sudo apt update && sudo apt install -y docker.io docker-compose-v2
+       sudo docker run --rm NAME/devsecops-agents:demo cat deploy/setup.sh > setup.sh
+       sudo sh setup.sh NAME
+
+The page on that server only shows saved results. It has no way to change anything.
 
 Threat data: CISA KEV catalog, and EPSS by FIRST (https://www.first.org/epss).

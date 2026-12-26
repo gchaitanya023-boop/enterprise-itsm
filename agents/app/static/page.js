@@ -45,6 +45,11 @@ const plain = (word) => word.charAt(0) + word.slice(1).toLowerCase()
 const describe = (run) => (run.status === 'done' ? plain(run.outcome ?? run.state?.outcome ?? 'Done') : WORDS[run.status])
 
 function drawStatus() {
+  if (state.saved_only) {
+    $('status').textContent = 'Saved results of real runs. Nothing runs on this server.'
+    $('start').hidden = $('code').hidden = true
+    return
+  }
   const sign = (name, on) => make('span', { className: on ? '' : 'off' }, `${name}: ${on ? 'running' : 'not running'}`)
   $('status').replaceChildren(sign('AI model', state.ai), sign('Docker', state.docker))
   if ($('reports').dataset.names !== String(state.reports)) {
@@ -114,7 +119,7 @@ function remediation(run) {
     quote(advice.reason, `${advice.by}. It chose from ${options.length} safe fixes.`),
   ]
   if (decision) parts.push(make('p', {}, `${decision.approved ? 'Approved' : 'Rejected'} by ${decision.person}`))
-  if (run.status === 'waiting') {
+  if (run.status === 'waiting' && !state.saved_only) {
     const send = (approved) => () => press(() => call(`/api/runs/${run.id}/answer`, { approved }))
     parts.push(make('p', {}, state.docker ? 'Nothing is changed until you approve.' : 'Open Docker Desktop before you approve. It is needed to check the fix.'))
     parts.push(

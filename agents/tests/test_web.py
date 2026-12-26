@@ -1,12 +1,13 @@
 import json
 import subprocess
+import time
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import model, web
 from app.apply import git
-from app.web import Desk, create_app
+from app.web import Desk, SavedDesk, create_app, keep
 
 OLD = "nginxinc/nginx-unprivileged:1"
 HOLE = {"VulnerabilityID": "GHSA-1", "PkgName": "lib", "Severity": "HIGH"}
@@ -126,3 +127,32 @@ def test_the_page_opens(browser):
     assert "Security agents" in page.text
     assert "default-src 'self'" in page.headers["content-security-policy"]
     assert browser.get("/static/page.js").status_code == 200
+
+
+def test_saved_runs_can_be_shown_but_not_changed(desk, browser, tmp_path):
+    run = begin(desk, browser)
+    browser.post(f"/api/runs/{run['id']}/answer", json={"approved": False})
+    finish(desk, browser, run["id"])
+    waits = begin_next(desk, browser)
+    saved = tmp_path / "saved"
+    assert keep(desk.data, saved) == [f"REJECTED: {run['id']}.json"]
+
+    text = (saved / f"{run['id']}.json").read_text()
+    assert str(tmp_path) not in text  # no folder names of this computer
+    viewer = TestClient(
+        create_app(SavedDesk(saved)), base_url="http://127.0.0.1", headers=OURS
+    )
+    assert viewer.get("/api/status").json()["saved_only"]
+    assert [r["id"] for r in viewer.get("/api/runs").json()] == [run["id"]]
+    assert waits["id"] != run["id"]
+    for path, body in [
+        ("/api/runs", {"reports": "old"}),
+        (f"/api/runs/{run['id']}/answer", {"approved": True}),
+        ("/api/go-back", {}),
+    ]:
+        assert viewer.post(path, json=body).status_code == 409
+
+
+def begin_next(desk, browser):
+    time.sleep(1.1)  # run numbers are made from the time, in seconds
+    return begin(desk, browser)
