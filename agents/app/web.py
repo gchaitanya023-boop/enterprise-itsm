@@ -21,7 +21,10 @@ from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.apply import ApplyError, check_ready, git
-from app.verify import docker_ready
+from app.fetch import fetch
+from app.findings import ReportError
+from app.share import share
+from app.verify import VerifyError, docker_ready
 from app.workflow import AGENTS, answer, new_run, open_workflow, start
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -148,6 +151,17 @@ class Desk:
             check_ready(self.code)
             git(self.code, "switch", "--detach", "HEAD~1")
 
+    def fetch(self) -> str:
+        if self.busy():
+            raise Busy("The agents are still working on another run")
+        return fetch(self.reports)
+
+    def share(self, run: str) -> None:
+        state = self.runs[run]["state"]
+        if state.get("outcome") != "FIXED":
+            raise Busy("Only a fix that was approved and proven can be sent")
+        self.save(run, share=share(self.code, state["branch"]))
+
 
 class SavedDesk(Desk):
     """Only shows runs that were saved before. It can never start or change one."""
@@ -165,7 +179,7 @@ class SavedDesk(Desk):
     def refuse(self, *_: object) -> None:
         raise Busy("This page only shows saved results")
 
-    start = answer = go_back = refuse
+    start = answer = go_back = fetch = share = refuse
 
 
 def keep(data: Path, folder: Path) -> list[str]:
@@ -219,7 +233,7 @@ def create_app(desk: Desk) -> FastAPI:
     def attempt(action: Callable):
         try:
             return action()
-        except (Busy, ApplyError) as problem:
+        except (Busy, ApplyError, VerifyError, ReportError) as problem:
             raise HTTPException(409, str(problem)) from problem
 
     @app.get("/", include_in_schema=False)
@@ -268,6 +282,16 @@ def create_app(desk: Desk) -> FastAPI:
         known(run)
         attempt(lambda: desk.answer(run, body.approved))
         return {"ok": True}
+
+    @app.post("/api/runs/{run}/share", dependencies=ours)
+    def send(run: str):
+        known(run)
+        attempt(lambda: desk.share(run))
+        return {"ok": True}
+
+    @app.post("/api/fetch", dependencies=ours)
+    def get_reports():
+        return {"build": attempt(desk.fetch)}
 
     @app.post("/api/go-back", dependencies=ours)
     def go_back():

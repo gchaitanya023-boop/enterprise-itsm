@@ -23,7 +23,8 @@ async function call(path, body) {
   return data
 }
 
-function say(text) {
+function say(text, good = false) {
+  $('message').className = good ? 'good' : ''
   $('message').textContent = text
   $('message').hidden = !text
 }
@@ -57,6 +58,7 @@ function drawStatus() {
     $('reports').replaceChildren(...state.reports.map((name) => make('option', { value: name }, name)))
   }
   $('start').querySelector('button').disabled = state.busy || !state.reports.length
+  $('fetch').disabled = state.busy || !state.docker
   const code = state.code
   if (code.problem) return $('code').replaceChildren(`Code: ${code.problem}`)
   const parts = [make('p', {}, `Code: ${code.commit}`)]
@@ -134,12 +136,26 @@ function remediation(run) {
   return parts
 }
 
-function validation({ check, branch }) {
+function sending(run) {
+  if (run.share) {
+    return [
+      make('p', {}, `Sent to GitHub, to go into ${run.share.into}. A person still has to merge it.`),
+      make('p', {}, make('a', { href: run.share.url, target: '_blank', rel: 'noopener' }, 'Open the pull request page')),
+    ]
+  }
+  if (run.state.outcome !== 'FIXED' || state.saved_only) return []
+  const send = () => press(() => call(`/api/runs/${run.id}/share`, {}))
+  return [make('div', { className: 'answer' }, make('button', { type: 'button', disabled: state.busy, onclick: send }, 'Send this fix to GitHub'))]
+}
+
+function validation(run) {
+  const { check, branch } = run.state
   return [
     make('div', { className: check.verdict === 'FIXED' ? 'result good' : 'result' }, make('strong', {}, plain(check.verdict)), `${check.before} findings before, ${check.left + check.new} now`),
     make('p', {}, `${check.gone} gone, ${check.left} left, ${check.new} new. This counts high and critical holes that have a fix.`),
     check.open.length ? make('ul', {}, ...check.open.slice(0, 10).map((line) => make('li', {}, line))) : null,
     make('p', {}, `The change is on the branch ${branch}, not on main.`),
+    ...sending(run),
   ]
 }
 
@@ -152,7 +168,7 @@ function drawRun(run) {
     ['Triage', 'What should be fixed first?', ['triage'], known.summary && triage(known)],
     ['Investigator', 'Where does it come from?', ['investigate'], known.case && investigator(known)],
     ['Remediation', 'How can it be fixed?', ['remediate', 'approve'], known.advice && remediation(run)],
-    ['Validation', 'Did it really work?', ['apply', 'validate'], known.check && validation(known)],
+    ['Validation', 'Did it really work?', ['apply', 'validate'], known.check && validation(run)],
   ]
   $('run').replaceChildren(
     make('div', { className: 'title' }, make('h2', {}, describe(run)), make('p', {}, `${run.reports}. Saved result from ${time(run.updated)}`)),
@@ -196,6 +212,15 @@ $('start').addEventListener('submit', (event) => {
   event.preventDefault()
   press(async () => { open = (await call('/api/runs', { reports: $('reports').value })).id })
 })
+
+$('fetch').addEventListener('click', () =>
+  press(async () => {
+    const { build } = await call('/api/fetch', {})
+    await refresh()
+    $('reports').value = 'latest'
+    say(`The reports of Jenkins build ${build} are ready as "latest".`, true)
+  }),
+)
 
 async function loop() {
   await refresh()

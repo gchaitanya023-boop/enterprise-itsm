@@ -34,7 +34,7 @@ class Result:
         return "FIXED"
 
 
-def docker(*command: str) -> None:
+def docker(*command: str) -> str:
     try:
         done = subprocess.run(
             ["docker", *command],
@@ -48,6 +48,7 @@ def docker(*command: str) -> None:
     if done.returncode:
         end = "\n".join((done.stderr or done.stdout).strip().splitlines()[-15:])
         raise VerifyError(f"docker {command[0]} failed:\n{end}")
+    return done.stdout
 
 
 def docker_ready() -> bool:
