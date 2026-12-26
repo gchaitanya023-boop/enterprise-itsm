@@ -11,7 +11,7 @@ from app.remediate import Option
 
 CAUSE = Cause("web/Dockerfile", 2, "FROM old:1", "why")
 OPTION = Option("new-image", "Use new", "x", "FROM old:1", ("FROM new:2", "USER 7"))
-HOLE = {"VulnerabilityID": "CVE-1", "PkgName": "lib", "Severity": "HIGH"}
+HOLE = {"VulnerabilityID": "GHSA-1", "PkgName": "lib", "Severity": "HIGH"}
 OLD = "nginxinc/nginx-unprivileged:1"
 
 

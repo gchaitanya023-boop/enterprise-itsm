@@ -30,7 +30,7 @@ pipeline {
             steps {
                 sh '''
                     git log -1 --oneline
-                    docker rm -f itsm-ci-backend-tests itsm-ci-frontend-tests 2>/dev/null || true
+                    docker rm -f itsm-ci-backend-tests itsm-ci-frontend-tests itsm-ci-agents-tests 2>/dev/null || true
                     $COMPOSE --profile test down -v --remove-orphans
                     rm -rf reports && mkdir reports
                 '''
@@ -88,6 +88,19 @@ pipeline {
             }
         }
 
+        stage('Agents tests') {
+            steps {
+                sh '$COMPOSE build agents-tests'
+                sh '$COMPOSE run --name itsm-ci-agents-tests agents-tests'
+            }
+            post {
+                always {
+                    sh 'docker cp itsm-ci-agents-tests:/tmp/reports/. reports/ || true'
+                    junit allowEmptyResults: true, testResults: 'reports/agents.xml'
+                }
+            }
+        }
+
         stage('Build images') {
             steps {
                 sh '$COMPOSE build backend frontend'
@@ -98,8 +111,10 @@ pipeline {
             steps {
                 catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
                     sh '''
-                        rm -rf scan && mkdir -p scan/libraries
-                        cp backend/requirements.txt frontend/package.json frontend/package-lock.json scan/libraries/
+                        rm -rf scan && mkdir -p scan/libraries/backend scan/libraries/frontend scan/libraries/agents
+                        cp backend/requirements.txt scan/libraries/backend/
+                        cp frontend/package.json frontend/package-lock.json scan/libraries/frontend/
+                        cp agents/requirements.txt scan/libraries/agents/
                         cp scripts/ci/trivy.sh scan/
                         docker save itsm-backend:ci -o scan/backend.tar
                         docker save itsm-frontend:ci -o scan/frontend.tar
@@ -135,7 +150,7 @@ pipeline {
         always {
             archiveArtifacts artifacts: 'reports/*', allowEmptyArchive: true
             sh '''
-                docker rm -f itsm-ci-backend-tests itsm-ci-frontend-tests 2>/dev/null || true
+                docker rm -f itsm-ci-backend-tests itsm-ci-frontend-tests itsm-ci-agents-tests 2>/dev/null || true
                 $COMPOSE --profile test down -v --remove-orphans || true
             '''
         }

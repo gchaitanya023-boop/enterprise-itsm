@@ -85,14 +85,21 @@ def in_library_list(finding: Finding, code: Path) -> Cause | None:
         ("package-lock.json", rf'^\s*"node_modules/{name}"\s*:'),
     ]
     is_python = finding.target.endswith(("requirements.txt", "Python"))
-    folder = PurePosixPath(finding.image).stem if finding.image else "*"
+    if finding.image:
+        folder = PurePosixPath(finding.image).stem
+    else:
+        folder = PurePosixPath(finding.target).parent.name or "*"
     for file_name, pattern in places[:1] if is_python else places[1:]:
+        found = []
         for path in sorted(code.glob(f"{folder}/{file_name}")):
             for number, line in enumerate(read_lines(path), start=1):
                 if re.match(pattern, line, re.IGNORECASE):
                     file = path.relative_to(code).as_posix()
                     why = "This line chooses the version of the library"
-                    return Cause(file, number, line.strip(), why)
+                    found.append(Cause(file, number, line.strip(), why))
+        # Two parts of the project can use the same library. Then do not guess.
+        if found:
+            return found[0] if len(found) == 1 else None
     return None
 
 

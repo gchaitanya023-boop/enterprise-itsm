@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Security agents</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <h1>Security agents</h1>
+      <p id="status" aria-live="polite">Checking...</p>
+    </header>
+    <div class="layout">
+      <aside>
+        <form id="start">
+          <label for="reports">Scanner reports</label>
+          <select id="reports"></select>
+          <button type="submit" class="main">Run the agents</button>
+        </form>
+        <div id="code"></div>
+        <h2>Runs</h2>
+        <ul id="runs"></ul>
+      </aside>
+      <main>
+        <p id="message" role="alert" hidden></p>
+        <div id="run"></div>
+      </main>
+    </div>
+    <script src="/static/page.js"></script>
+  </body>
+</html>

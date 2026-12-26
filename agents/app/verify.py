@@ -50,6 +50,14 @@ def docker(*command: str) -> None:
         raise VerifyError(f"docker {command[0]} failed:\n{end}")
 
 
+def docker_ready() -> bool:
+    try:
+        docker("version", "--format", "{{.Server.Version}}")
+    except VerifyError:
+        return False
+    return True
+
+
 def approved_file(code: Path) -> tuple[str, str]:
     """The branch, and the one file that the approved fix changed."""
     branch = git(code, "branch", "--show-current")
@@ -72,7 +80,9 @@ def about(findings: list[Finding], file: str) -> list[Finding]:
         if finding.scanner != "trivy":
             return False
         if changed.name != "Dockerfile":
-            return finding.kind != "os-pkgs" and finding.target.endswith(changed.name)
+            # Newer reports name the folder too: backend/requirements.txt.
+            same = finding.target in (file, changed.name)
+            return finding.kind != "os-pkgs" and same
         if finding.image.endswith(".tar"):
             return PurePosixPath(finding.image).stem == folder
         return bool(finding.image)

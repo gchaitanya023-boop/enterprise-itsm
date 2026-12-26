@@ -1,6 +1,7 @@
 """Finds security problems in the scanner reports, and fixes them with your approval.
 
-python -m app run reports/latest      all agents, one after the other
+python -m app web                     all agents, on a web page
+python -m app run reports/latest      all agents, in this window
 
 Or one agent at a time:
 python -m app triage reports/latest
@@ -22,7 +23,7 @@ from app.remediate import options_for, recommend
 from app.show import show_check, show_step
 from app.threats import load_threats
 from app.triage import Problem, triage
-from app.verify import VerifyError, prove, scan_again
+from app.verify import VerifyError, docker_ready, prove, scan_again
 
 HERE = Path(__file__).resolve().parent.parent
 SHOWN = 10
@@ -156,6 +157,10 @@ def decide(graph, run: str, code: Path) -> int:
     if said not in ("APPROVE", "REJECT"):
         print(f"Not decided. To go on later: python -m app resume {run}")
         return 0
+    if said == "APPROVE" and not docker_ready():
+        print("Docker is not running, so the fix could not be checked. Nothing is")
+        print(f"changed yet. Open Docker Desktop, and then: python -m app resume {run}")
+        return 1
     from app.workflow import answer
 
     person = git(code, "config", "user.name")
@@ -186,9 +191,26 @@ def resume(run: str) -> int:
         return decide(graph, run, Path(state["code"]))
 
 
+def web(code: Path, port: int) -> int:
+    import uvicorn
+
+    from app.web import Desk, create_app
+
+    desk = Desk(code.resolve(), HERE / "reports", HERE / "data")
+    print(f"Open http://localhost:{port} in your browser. Ctrl + C stops it.")
+    # Only this computer can open the page, because it has no sign-in of its own.
+    uvicorn.run(create_app(desk), host="127.0.0.1", port=port, log_level="warning")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m app", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    command = commands.add_parser("web", help="the same workflow as a web page")
+    command.add_argument(
+        "--code", type=Path, default=HERE.parent, help="project folder"
+    )
+    command.add_argument("--port", type=int, default=8100)
     command = commands.add_parser("resume", help="answer a run that is still waiting")
     command.add_argument("run", help="the number that the run command showed")
     for name, text in {
@@ -210,6 +232,8 @@ def main() -> int:
             )
     given = parser.parse_args()
 
+    if given.command == "web":
+        return web(given.code, given.port)
     try:
         if given.command == "run":
             return run_all(given)

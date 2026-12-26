@@ -214,9 +214,15 @@ def go(graph, run: str, given, on_step: OnStep) -> dict:
     return known
 
 
-def start(graph, reports: Path, code: Path, on_step: OnStep) -> tuple[str, dict]:
+def new_run() -> str:
+    return f"{datetime.now():%m%d-%H%M%S}"
+
+
+def start(
+    graph, reports: Path, code: Path, on_step: OnStep, run: str = ""
+) -> tuple[str, dict]:
     """Runs until a person has to answer, or until there is nothing more to do."""
-    run = f"{datetime.now():%m%d-%H%M%S}"
+    run = run or new_run()
     first = {"reports": str(reports.resolve()), "code": str(code.resolve())}
     return run, go(graph, run, first, on_step)
 

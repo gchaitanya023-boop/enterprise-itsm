@@ -37,6 +37,11 @@ even after a restart. No path goes around the person.
     python -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r requirements.txt
     .\.venv\Scripts\python.exe -m pytest -q
+    .\.venv\Scripts\python.exe -m app web
+
+Then open http://localhost:8100. The page works on this computer only, because it has
+no sign-in. The same workflow without a page:
+
     .\.venv\Scripts\python.exe -m app run reports\latest
 
 Or one agent at a time:

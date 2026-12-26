@@ -86,3 +86,16 @@ def test_files_outside_the_project_are_never_read(code):
 def test_options_and_small_letters_in_a_dockerfile():
     assert base_image(["from --platform=linux/amd64 a:1 as x"]) == (1, "a:1")
     assert base_image(["RUN ls"]) is None
+
+
+def test_the_folder_decides_when_two_parts_use_the_same_library(code):
+    (code / "agents").mkdir()
+    (code / "agents/requirements.txt").write_text("fastapi==1.0\n")
+    library = {"image": "", "kind": "lang-pkgs"}
+    (case,) = cases(
+        code, in_image("fastapi", target="backend/requirements.txt", **library)
+    )
+    assert case.cause.file == "backend/requirements.txt"
+    # An older report does not say which one, so a person has to look.
+    (case,) = cases(code, in_image("fastapi", target="requirements.txt", **library))
+    assert case.cause is None
