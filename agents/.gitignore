@@ -1,0 +1,3 @@
+.ruff_cache/
+# Downloaded threat data stays on this computer. The main .gitignore covers reports.
+data/

@@ -39,6 +39,11 @@ services:
       target: test
     image: itsm-frontend:ci-test
 
+  agents-tests:
+    profiles: [test]
+    build: ./agents
+    image: itsm-agents:ci-test
+
   backend:
     build: ./backend
     image: itsm-backend:ci
