@@ -16,6 +16,7 @@ from pathlib import Path
 
 from app.apply import ApplyError, apply, check_ready, git, remember
 from app.explain import explain
+from app.fetch import fetch
 from app.findings import Finding, ReportError, read_reports
 from app.investigate import Case, investigate
 from app.model import MODEL
@@ -210,6 +211,16 @@ def web(given: argparse.Namespace) -> int:
     return 0
 
 
+def fetch_reports() -> int:
+    try:
+        build = fetch(HERE / "reports")
+    except (VerifyError, ReportError) as problem:
+        print(f"STOP: {problem}")
+        return 2
+    print(f"The reports of build {build} are in reports/latest")
+    return 0
+
+
 def keep_runs() -> int:
     from app.web import keep
 
@@ -228,6 +239,7 @@ def main() -> int:
     command.add_argument("--port", type=int, default=8100)
     command.add_argument("--host", default="127.0.0.1")
     command.add_argument("--saved", action="store_true", help="only show saved runs")
+    commands.add_parser("fetch", help="get the newest reports from Jenkins")
     commands.add_parser("keep", help="save the newest runs, to show them elsewhere")
     command = commands.add_parser("resume", help="answer a run that is still waiting")
     command.add_argument("run", help="the number that the run command showed")
@@ -252,6 +264,8 @@ def main() -> int:
 
     if given.command == "web":
         return web(given)
+    if given.command == "fetch":
+        return fetch_reports()
     if given.command == "keep":
         return keep_runs()
     try:

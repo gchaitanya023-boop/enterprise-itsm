@@ -39,7 +39,9 @@ even after a restart. No path goes around the person.
     .\.venv\Scripts\python.exe -m pytest -q
     .\.venv\Scripts\python.exe -m app web
 
-Then open http://localhost:8100. The page works on this computer only, because it has
+Then open http://localhost:8100. **Get the newest from Jenkins** fetches the reports,
+if Jenkins is running. **Send this fix to GitHub** uploads the branch of an approved and
+proven fix, and gives the address of the pull request page. A person merges it. The page works on this computer only, because it has
 no sign-in. The same workflow without a page:
 
     .\.venv\Scripts\python.exe -m app run reports\latest

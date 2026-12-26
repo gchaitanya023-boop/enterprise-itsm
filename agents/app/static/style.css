@@ -41,6 +41,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 #runs button[aria-current='true'] { background: #fff; box-shadow: inset 4px 0 0 var(--action); }
 #runs strong { display: block; }
 #runs small { color: var(--muted); }
+#message.good { border-color: var(--action); }
 #message { background: #fff; border-left: 4px solid var(--danger); padding: .75rem 1rem; margin-bottom: 1rem; }
 .title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; margin-bottom: 1rem; }
 .title p { color: var(--muted); }
@@ -48,6 +49,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .stage:last-child { border-bottom: 1px solid var(--line); }
 .stage.later { background: none; color: var(--muted); }
 .stage.now { box-shadow: inset 4px 0 0 var(--tag); }
+a { color: var(--action); font-weight: 600; }
 .stage h3 { font-size: 1.1rem; }
 .stage h3 + p { color: var(--muted); }
 .stage ul { margin: .5rem 0 0; padding-left: 1.2rem; }

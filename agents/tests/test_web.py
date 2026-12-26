@@ -148,6 +148,8 @@ def test_saved_runs_can_be_shown_but_not_changed(desk, browser, tmp_path):
     for path, body in [
         ("/api/runs", {"reports": "old"}),
         (f"/api/runs/{run['id']}/answer", {"approved": True}),
+        (f"/api/runs/{run['id']}/share", {}),
+        ("/api/fetch", {}),
         ("/api/go-back", {}),
     ]:
         assert viewer.post(path, json=body).status_code == 409
@@ -156,3 +158,22 @@ def test_saved_runs_can_be_shown_but_not_changed(desk, browser, tmp_path):
 def begin_next(desk, browser):
     time.sleep(1.1)  # run numbers are made from the time, in seconds
     return begin(desk, browser)
+
+
+def test_only_a_proven_fix_is_sent_to_github(desk, browser, tmp_path):
+    server = tmp_path / "github.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(server)], check=True)
+    address = "https://user:secret-token@github.com/asha/shop.git"
+    git(desk.code, "remote", "add", "origin", address)
+    git(desk.code, "remote", "set-url", "--push", "origin", str(server))
+    run = begin(desk, browser)
+    path = f"/api/runs/{run['id']}"
+    assert browser.post(f"{path}/share", json={}).status_code == 409
+
+    browser.post(f"{path}/answer", json={"approved": True})
+    branch = finish(desk, browser, run["id"])["state"]["branch"]
+    assert browser.post(f"{path}/share", json={}).status_code == 200
+    text = browser.get(path).text
+    assert f"https://github.com/asha/shop/compare/main...{branch}?expand=1" in text
+    assert "secret-token" not in text
+    assert git(server, "branch", "--list").strip() == branch  # and never main
