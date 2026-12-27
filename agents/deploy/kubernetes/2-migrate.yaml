@@ -1,0 +1,56 @@
+# Part 2: brings the database tables up to date. It runs once, before the new version.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: itsm
+  annotations:
+    checkov.io/skip1: CKV_K8S_43=The demo follows the newest image that we published
+    checkov.io/skip2: CKV_K8S_35=The program reads its settings from the environment
+spec:
+  backoffLimit: 4
+  template:
+    metadata:
+      labels: { app: migrate }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false # the program never talks to Kubernetes
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: gopagonichaitanya/devsecops-backend:demo
+          imagePullPolicy: Always
+          command: [python, -m, alembic, upgrade, head]
+          env:
+            - { name: DB_HOST, value: db }
+            - { name: DB_PORT, value: "5432" }
+            - { name: POSTGRES_USER, value: itsm }
+            - { name: POSTGRES_DB, value: itsm }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: JWT_SECRET
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }

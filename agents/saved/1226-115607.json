@@ -84,5 +84,9 @@
   "outcome": "FIXED",
   "note": "39 of 39 finding(s) are gone"
  },
- "updated": "2026-12-26T06:29:14+00:00"
+ "updated": "2026-12-26T08:42:04+00:00",
+ "share": {
+  "url": "https://github.com/gchaitanya023-boop/enterprise-itsm/compare/demo/before-fix...fix/agent-new-image-and-updates-1226-115824?expand=1",
+  "into": "demo/before-fix"
+ }
 }
