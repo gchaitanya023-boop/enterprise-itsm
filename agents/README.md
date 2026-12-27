@@ -77,4 +77,10 @@ The AI needs `ollama pull qwen3.5:2b` once. `verify` needs Docker instead.
 
 The page on that server only shows saved results. It has no way to change anything.
 
+The sample application can also run on Kubernetes (K3s) on that server, if it has 4 GB
+of memory. `deploy/kubernetes` holds the files, and Checkov scans them in Jenkins:
+
+       sudo docker run --rm NAME/devsecops-agents:demo tar -c deploy | tar -x
+       sudo sh deploy/kubernetes.sh
+
 Threat data: CISA KEV catalog, and EPSS by FIRST (https://www.first.org/epss).
