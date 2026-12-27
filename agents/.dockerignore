@@ -5,3 +5,7 @@ reports
 .ruff_cache
 **/__pycache__
 .env
+*.tfstate*
+**/*.tfvars
+**/*.tfstate*
+**/.terraform*

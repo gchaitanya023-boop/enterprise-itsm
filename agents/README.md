@@ -83,4 +83,7 @@ of memory. `deploy/kubernetes` holds the files, and Checkov scans them in Jenkin
        sudo docker run --rm NAME/devsecops-agents:demo tar -c deploy | tar -x
        sudo sh deploy/kubernetes.sh
 
+Terraform can create that server and set up everything on it. In AWS CloudShell, in the
+folder `deploy/terraform`: `sh tf.sh init`, `sh tf.sh plan`, and then `sh tf.sh apply`.
+
 Threat data: CISA KEV catalog, and EPSS by FIRST (https://www.first.org/epss).
