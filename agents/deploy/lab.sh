@@ -43,6 +43,10 @@ if ! command -v ollama >/dev/null 2>&1; then
     curl -fsSL https://ollama.com/install.sh -o /root/install-ollama.sh
     OLLAMA_VERSION=0.40.26 sh /root/install-ollama.sh
 fi
+# While the server is still starting up, the installer does not start the service.
+systemctl daemon-reload
+systemctl enable --quiet ollama
+systemctl start ollama
 tries=0
 until ollama list >/dev/null 2>&1; do
     tries=$((tries + 1))

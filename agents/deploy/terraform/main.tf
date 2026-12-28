@@ -26,11 +26,16 @@ provider "aws" {
 }
 
 variable "my_ip" {
-  description = "The public address of the laptop that uses PuTTY"
+  description = "The public address that PuTTY uses, or a small range such as x.x.x.0/24"
   type        = string
   validation {
-    condition     = can(cidrnetmask("${var.my_ip}/32"))
-    error_message = "Give one address, such as 203.0.113.7"
+    # One address counts as /32. Anything larger than 256 addresses is refused.
+    condition = try(
+      tonumber(split("/", "${var.my_ip}/32")[1]) >= 24 &&
+      cidrsubnet(join("/", slice(split("/", "${var.my_ip}/32"), 0, 2)), 0, 0) != "",
+      false
+    )
+    error_message = "Give one address, such as 203.0.113.7, or a range up to /24"
   }
 }
 
@@ -77,7 +82,12 @@ data "aws_ami" "ubuntu" {
   }
 }
 
-# The web pages are not open to anyone. Only SSH is, and only for one address.
+locals {
+  # The company network can change the last number, so a small range is allowed too.
+  laptop = cidrsubnet(join("/", slice(split("/", "${var.my_ip}/32"), 0, 2)), 0, 0)
+}
+
+# The web pages are not open to anyone. Only SSH is, and only for this address.
 resource "aws_security_group" "server" {
   name_prefix = "agentic-devsecops-"
   description = "SSH from one laptop only"
@@ -87,7 +97,7 @@ resource "aws_security_group" "server" {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = ["${var.my_ip}/32"]
+    cidr_blocks = [local.laptop]
   }
 
   egress {

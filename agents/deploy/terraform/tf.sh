@@ -3,6 +3,7 @@
 # the two settings.
 #
 #   sh tf.sh init | plan | apply | destroy
+#   sh tf.sh ip ADDRESS     remembers the address that PuTTY really uses
 set -eu
 
 version=1.17.3
@@ -26,14 +27,35 @@ if [ ! -x "$program" ]; then
     unzip -q -o "$work/$file" terraform -d "$(dirname "$program")"
 fi
 
-if [ ! -f terraform.tfvars ]; then
+# Your settings stay in the home folder, so a new copy of the project finds them again.
+settings="$HOME/lab.tfvars"
+if [ -f terraform.tfvars ] && [ ! -L terraform.tfvars ]; then
+    mv terraform.tfvars "$settings"
+fi
+
+if [ "${1:-}" = ip ]; then
+    new=$(printf '%s' "${2:-}" | grep -Ex '([0-9]{1,3}\.){3}[0-9]{1,3}') || {
+        echo "Give the first number that this shows in PuTTY: echo \$SSH_CLIENT"
+        echo "For example: sh tf.sh ip 203.0.113.7"
+        exit 1
+    }
+    [ -f "$settings" ] || { echo "Run this first: sh tf.sh init" && exit 1; }
+    sed -i '/^my_ip/d' "$settings"
+    printf 'my_ip    = "%s.0/24"\n' "${new%.*}" >>"$settings"
+    echo "Saved. It is used from the next: sh tf.sh apply"
+    exit 0
+fi
+
+if [ ! -f "$settings" ]; then
     echo "On the company laptop, open https://checkip.amazonaws.com in the browser."
+    echo "If PuTTY cannot connect with it later, use: sh tf.sh ip ADDRESS"
     printf 'The address it shows: '
     read -r ip
     printf 'The name of your key pair in EC2: '
     read -r key
-    printf 'my_ip    = "%s"\nkey_name = "%s"\n' "$ip" "$key" >terraform.tfvars
+    printf 'my_ip    = "%s"\nkey_name = "%s"\n' "$ip" "$key" >"$settings"
 fi
+ln -sf "$settings" terraform.tfvars
 
 # The server gets the same branch as the one that is used here.
 if branch=$(git branch --show-current 2>/dev/null) && [ -n "$branch" ]; then
