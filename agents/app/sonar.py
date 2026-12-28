@@ -20,6 +20,8 @@ SITE = "http://127.0.0.1:9000"
 DATA = Path(__file__).resolve().parent.parent / "data"
 FOLDERS = ["backend/app", "frontend/src", "agents/app", "demo-job"]
 RESET = f"docker rm -f {NAME}, and then: docker volume rm {NAME}"
+PROFILE = "ITSM rules"  # the rules of SonarQube itself, and these:
+EXTRA_RULES = ["python:S1940"]
 PAGE = 500  # the most that SonarQube gives at once
 
 
@@ -101,6 +103,25 @@ def account(data: Path) -> dict:
     return saved
 
 
+def use_our_rules(project: str, sign_in: str) -> None:
+    """SonarQube does not use all of its rules. This adds the ones that we want too."""
+    try:
+        call("projects/create", sign_in, {"project": project, "name": project})
+    except HTTPError as problem:
+        if problem.code != 400:  # 400: it is there already
+            raise
+    known = call("qualityprofiles/search?language=py", sign_in)["profiles"]
+    key = next((p["key"] for p in known if p["name"] == PROFILE), None)
+    if key is None:
+        usual = next(p["key"] for p in known if p.get("isDefault"))
+        copy = {"fromKey": usual, "toName": PROFILE}
+        key = call("qualityprofiles/copy", sign_in, copy)["key"]
+    for rule in EXTRA_RULES:
+        call("qualityprofiles/activate_rule", sign_in, {"key": key, "rule": rule})
+    place = {"language": "py", "project": project, "qualityProfile": PROFILE}
+    call("qualityprofiles/add_project", sign_in, place)
+
+
 def last_task(project: str, sign_in: str) -> tuple[bool, dict]:
     """Whether SonarQube is still busy, and the last analysis that it finished."""
     try:
@@ -128,6 +149,7 @@ def scan(code: Path, project: str, data: Path = DATA, pause: float = 3) -> dict:
         start()
         mine = account(data)
         sign_in = f"Bearer {mine['token']}"
+        use_our_rules(project, sign_in)
         before = last_task(project, sign_in)[1].get("id")
         folders = ",".join(name for name in FOLDERS if (code / name).is_dir())
         print("SonarQube is reading the code...", flush=True)
@@ -162,7 +184,7 @@ def scan(code: Path, project: str, data: Path = DATA, pause: float = 3) -> dict:
             "issues": pages("issues/search", "issues", issues, sign_in),
             "hotspots": pages("hotspots/search", "hotspots", spots, sign_in),
         }
-    except (OSError, ValueError, KeyError) as problem:
+    except (OSError, ValueError, KeyError, StopIteration) as problem:
         stop_with(f"SonarQube did not answer as expected: {problem!r}", problem)
 
 

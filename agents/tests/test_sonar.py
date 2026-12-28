@@ -20,6 +20,7 @@ LEAK = 'DATABASE_PASSWORD = "hunter2"'
 
 class FakeSonar(BaseHTTPRequestHandler):
     password, tasks, status, issues = "admin", 0, "SUCCESS", 1
+    projects, profiles, rules, used = [], [], [], {}
 
     def log_message(self, *_):
         pass
@@ -42,6 +43,21 @@ class FakeSonar(BaseHTTPRequestHandler):
         elif self.path == "/api/users/change_password":
             FakeSonar.password = form["password"][0]
             self.reply(None)
+        elif self.path == "/api/projects/create":
+            old = form["project"][0] in FakeSonar.projects
+            FakeSonar.projects += form["project"]
+            self.reply({}, 400 if old else 200)
+        elif self.path == "/api/qualityprofiles/copy":
+            assert form["fromKey"] == ["usual"]
+            FakeSonar.profiles.append({"key": "ours", "name": form["toName"][0]})
+            self.reply({"key": "ours"})
+        elif self.path == "/api/qualityprofiles/activate_rule":
+            FakeSonar.rules.append((form["key"][0], form["rule"][0]))
+            self.reply(None)
+        elif self.path == "/api/qualityprofiles/add_project":
+            assert form["project"][0] in FakeSonar.projects
+            FakeSonar.used[form["project"][0]] = form["qualityProfile"][0]
+            self.reply(None)
         else:
             self.reply({"token": "squ_token"})
 
@@ -53,6 +69,8 @@ class FakeSonar(BaseHTTPRequestHandler):
             return self.reply({"status": "UP"})
         if not self.signed_in():
             return self.reply({}, 401)
+        if path == "qualityprofiles/search":
+            return self.reply({"profiles": FakeSonar.profiles})
         if path == "ce/component":
             if not FakeSonar.tasks:
                 return self.reply({}, 404)
@@ -84,6 +102,11 @@ class FakeSonar(BaseHTTPRequestHandler):
 def server(monkeypatch):
     FakeSonar.password, FakeSonar.tasks = "admin", 0
     FakeSonar.status, FakeSonar.issues = "SUCCESS", 1
+    FakeSonar.projects, FakeSonar.rules, FakeSonar.used = [], [], {}
+    FakeSonar.profiles = [
+        {"key": "other", "name": "Other"},
+        {"key": "usual", "name": "Sonar way", "isDefault": True},
+    ]
     web = HTTPServer(("127.0.0.1", 0), FakeSonar)
     threading.Thread(target=web.serve_forever, daemon=True).start()
     monkeypatch.setattr(sonar, "SITE", f"http://127.0.0.1:{web.server_port}")
@@ -123,6 +146,14 @@ def test_the_first_password_is_replaced_only_once(server, code, tmp_path):
     saved = json.loads((tmp_path / "data/sonar.json").read_text())
     assert FakeSonar.password == saved["password"] != "admin"
     assert sonar.scan(code, "demo", tmp_path / "data", pause=0) == first
+
+
+def test_our_own_rules_are_made_once_and_used(server, code, tmp_path):
+    for _ in range(2):
+        sonar.scan(code, "demo", tmp_path / "data", pause=0)
+    assert [p["name"] for p in FakeSonar.profiles].count(sonar.PROFILE) == 1
+    assert set(FakeSonar.rules) == {("ours", "python:S1940")}
+    assert FakeSonar.used == {"demo": sonar.PROFILE}
 
 
 def test_every_page_is_read(server, code, tmp_path):
