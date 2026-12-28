@@ -35,4 +35,9 @@ if [ ! -f terraform.tfvars ]; then
     printf 'my_ip    = "%s"\nkey_name = "%s"\n' "$ip" "$key" >terraform.tfvars
 fi
 
+# The server gets the same branch as the one that is used here.
+if branch=$(git branch --show-current 2>/dev/null) && [ -n "$branch" ]; then
+    export TF_VAR_branch="$branch"
+fi
+
 exec "$program" "$@"

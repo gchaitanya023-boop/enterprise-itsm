@@ -51,6 +51,22 @@ variable "docker_hub_name" {
   default     = "gopagonichaitanya"
 }
 
+variable "repository" {
+  description = "The code for the lab. It must be public, because the server has no sign-in"
+  type        = string
+  default     = "https://github.com/gchaitanya023-boop/enterprise-itsm.git"
+}
+
+variable "branch" {
+  description = "tf.sh fills this in: the branch that you use in CloudShell"
+  type        = string
+  default     = "main"
+  validation {
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9._/-]*$", var.branch))
+    error_message = "This is not the name of a branch"
+  }
+}
+
 # The newest Ubuntu 24.04, from Canonical itself.
 data "aws_ami" "ubuntu" {
   most_recent = true
@@ -125,19 +141,23 @@ resource "aws_instance" "server" {
     umask 077
     exec >/root/setup.log 2>&1
     apt-get update
-    apt-get install -y docker.io docker-compose-v2
+    apt-get install -y docker.io docker-compose-v2 git
     docker run --rm ${var.docker_hub_name}/devsecops-agents:demo tar -c deploy | tar -x
     sh deploy/setup.sh ${var.docker_hub_name}
-    sh deploy/kubernetes.sh
+    sh deploy/kubernetes.sh || echo "Kubernetes did not start. The lab goes on"
+    # The scanners run as other users, so they must be able to read the code.
+    umask 022
+    GIT_TERMINAL_PROMPT=0 git clone --branch ${var.branch} ${var.repository} /opt/lab
+    sh /opt/lab/agents/deploy/lab.sh >/root/lab.log 2>&1
   SCRIPT
 
   tags = {
     Name = "agentic-devsecops"
   }
 
-  # A newer Ubuntu image must not replace a server that is in use.
+  # A newer Ubuntu image or script must not touch a server that is in use.
   lifecycle {
-    ignore_changes = [ami]
+    ignore_changes = [ami, user_data]
   }
 }
 
@@ -146,5 +166,5 @@ output "putty_host_name" {
 }
 
 output "next_step" {
-  value = "Connect with PuTTY, and wait until this ends: cloud-init status --wait"
+  value = "Connect with PuTTY, and follow the setup: sudo tail -F /root/setup.log /root/lab.log"
 }

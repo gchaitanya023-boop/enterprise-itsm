@@ -137,4 +137,7 @@ The laptop then needs only PuTTY. Here the fixes are live, and not saved runs:
     sudo git clone <address of the repository> /opt/lab
     sudo sh /opt/lab/agents/deploy/lab.sh
 
+Terraform does this by itself, with the branch that is used in CloudShell. For that, the
+repository must be public while the server is being made.
+
 Threat data: CISA KEV catalog, and EPSS by FIRST (https://www.first.org/epss).
