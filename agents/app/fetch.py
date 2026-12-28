@@ -34,5 +34,5 @@ def fetch(reports: Path) -> str:
         for old in latest.glob("*.json"):
             old.unlink()
         for path in new.glob("*.json"):
-            shutil.copy(path, latest)
+            shutil.copy2(path, latest)  # keeps the real age of the report
     return build

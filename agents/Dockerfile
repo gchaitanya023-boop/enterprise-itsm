@@ -21,6 +21,7 @@ RUN apt-get update \
 COPY requirements-dev.txt pyproject.toml ./
 RUN pip install --no-cache-dir -r requirements-dev.txt
 COPY deploy deploy
+COPY policy policy
 COPY tests tests
 USER 10001
 CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml=/tmp/reports/agents.xml"]

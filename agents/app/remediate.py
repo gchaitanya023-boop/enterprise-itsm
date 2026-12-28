@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.explain import facts
-from app.investigate import FROM, Case
+from app.investigate import FROM, Case, is_secret
 from app.model import Ask, ask, check_text, read_answer
 
 APPROVED = Path(__file__).resolve().parent.parent / "approved_images.json"
@@ -31,6 +31,7 @@ class Option:
     effect: str
     old: str  # the line as it is now
     new: tuple[str, ...]  # what comes in its place
+    scanner: str = "trivy"  # the one that found it, and that must check the fix
 
 
 @dataclass(frozen=True)
@@ -78,11 +79,12 @@ def image_options(old: str, approved: dict) -> list[Option]:
 
 def library_options(case: Case, old: str) -> list[Option]:
     match = re.match(r"^([^=\s]+)==([\w.]+)$", old)
-    fixes = {finding.fixed for problem in case.problems for finding in problem.findings}
-    # With several fixed versions, or none, a person has to choose.
-    if not match or len(fixes) != 1 or not re.fullmatch(r"\d+(\.\d+)*", *fixes):
+    if not match:
         return []
-    fixed = fixes.pop()
+    findings = [finding for problem in case.problems for finding in problem.findings]
+    fixed = version_that_solves(findings, match.group(2))
+    if not fixed:
+        return []
     title = f"Update {match.group(1)} from {match.group(2)} to {fixed}"
     effect = "This version solves the known holes. The tests must show that it works"
     return [
@@ -90,10 +92,144 @@ def library_options(case: Case, old: str) -> list[Option]:
     ]
 
 
+def numbers(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def version_that_solves(findings: list, installed: str) -> str:
+    """The lowest version that solves every hole. Empty if that is not sure."""
+    needed = []
+    for finding in findings:
+        # One hole can be solved in several versions: "1.26.17, 2.0.6".
+        fixes = [part.strip() for part in finding.fixed.split(",")]
+        if not all(re.fullmatch(r"\d+(\.\d+)*", part) for part in (installed, *fixes)):
+            return ""
+        higher = [fix for fix in fixes if numbers(fix) > numbers(installed)]
+        if not higher:
+            return ""
+        needed.append(min(higher, key=numbers))
+    return max(needed, key=numbers, default="")
+
+
+def secret_options(old: str, scanner: str) -> list[Option]:
+    match = re.fullmatch(r'(\w+)\s*=\s*"\(hidden\)"', old)
+    if not match:
+        return []
+    name = match.group(1)
+    return [
+        Option(
+            "use-environment",
+            "Read the value from the environment, and not from the code",
+            "Old commits still hold the secret, so a person must also replace it",
+            old,
+            ("import os", f'{name} = os.environ["{name}"]'),
+            scanner,
+        )
+    ]
+
+
+def setting_options(rule: str, old: str) -> list[Option]:
+    if rule != "CKV_DOCKER_3":
+        return []
+    return [
+        Option(
+            "run-as-user",
+            "Start the program as an ordinary user, and not as root",
+            "An attacker who gets in can do much less. Test that it still works",
+            old,
+            ("USER 10001", old),
+            "checkov",
+        )
+    ]
+
+
+def query_options(old: str, why: str) -> list[Option]:
+    """Only for one value in one query, because then the change is always the same."""
+    match = re.fullmatch(r"""(.*\.execute\()f"([^"{}]*)'\{(\w+)\}'([^"{}]*)"\)""", old)
+    if not match or not why.endswith("sqlite3"):
+        return []
+    start, before, value, after = match.groups()
+    return [
+        Option(
+            "separate-value",
+            "Give the value to the database apart from the query",
+            "The database then never runs the text of a visitor as a command",
+            old,
+            (f'{start}"{before}?{after}", ({value},))',),
+            "bandit",
+        )
+    ]
+
+
+def sonar_options(rule: str, old: str) -> list[Option]:
+    if rule == "python:S4830" and old.count("verify=False") == 1:
+        return [
+            Option(
+                "check-certificate",
+                "Check that the other server is really who it says it is",
+                "Stops an attacker in between. The server needs a valid certificate",
+                old,
+                (old.replace("verify=False", "verify=True"),),
+                "sonar",
+            )
+        ]
+    if rule == "python:S5754" and old == "except:":
+        return [
+            Option(
+                "catch-errors-only",
+                "Catch errors only, and not the signal to stop the program",
+                "Better, but naming the expected error is best. A person can do that",
+                old,
+                ("except Exception:",),
+                "sonar",
+            )
+        ]
+    return []
+
+
+def code_options(rule: str, old: str) -> list[Option]:
+    """Known safe changes for mistakes in our own Python code."""
+    weak = re.search(r"hashlib\.(?:md5|sha1)\((\w+)\)", old)
+    if rule != "B324" or not weak:
+        return []
+    call, value = weak.group(0), weak.group(1)
+    strong = f"hashlib.sha256({value})"
+    marked = f"{call[:-1]}, usedforsecurity=False)"
+    return [
+        Option(
+            "stronger-hash",
+            "Use SHA-256, which nobody can forge today",
+            "Solves the cause. Values that were saved earlier must be made again",
+            old,
+            (old.replace(call, strong),),
+            "bandit",
+        ),
+        Option(
+            "not-for-security",
+            "Keep the old method, and mark it as not used for security",
+            "Only right when nobody could gain anything by forging the value",
+            old,
+            (old.replace(call, marked),),
+            "bandit",
+        ),
+    ]
+
+
 def options_for(case: Case, approved: dict | None = None) -> list[Option]:
     """The safe fixes that we know. An empty list means: a person has to do it."""
-    if case.cause is None or case.problems[0].main.scanner != "trivy":
+    if case.cause is None:
         return []
+    main, line = case.problems[0].main, case.cause.text
+    if is_secret(main):
+        return secret_options(line, main.scanner)
+    if main.scanner == "sonar":
+        return sonar_options(main.rule, line)
+    if main.rule == "B608":
+        return query_options(line, case.cause.why)
+    if main.scanner == "checkov":
+        return setting_options(main.rule, line)
+    if main.scanner == "bandit":
+        return code_options(main.rule, line)
     if approved is None:
         approved = json.loads(APPROVED.read_text(encoding="utf-8"))
     if case.cause.file.endswith("Dockerfile"):

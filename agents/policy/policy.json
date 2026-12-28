@@ -1,0 +1,25 @@
+{
+  "rules": {
+    "SEC-01": "A secret in the code always stops the release. No exception is possible.",
+    "SEC-02": "A CRITICAL security hole that has a fix stops the release.",
+    "SEC-03": "An unsafe setting stops the release.",
+    "SEC-04": "Every required report must be there, complete and new.",
+    "SEC-05": "An exception needs an owner, another person who approves it, and an end date."
+  },
+  "required_reports": [
+    "gitleaks.json",
+    "checkov.json",
+    "trivy-libraries.json",
+    "trivy-backend-image.json",
+    "trivy-frontend-image.json",
+    "sbom-libraries.json",
+    "sbom-backend-image.json",
+    "sbom-frontend-image.json"
+  ],
+  "max_age_hours": 24,
+  "blocked_severities": ["CRITICAL"],
+  "blocked_scanners": ["gitleaks", "checkov"],
+  "exception_max_days": 30,
+  "exception_approvers": ["security-lead"],
+  "risk_owner": "gchaitanya023-boop"
+}

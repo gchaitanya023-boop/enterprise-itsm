@@ -1,4 +1,4 @@
-"""Turns the reports of three different scanners into one simple list."""
+"""Turns the reports of the scanners into one simple list."""
 
 import json
 from dataclasses import dataclass
@@ -11,7 +11,7 @@ class ReportError(Exception):
 
 @dataclass(frozen=True)
 class Finding:
-    scanner: str  # trivy, gitleaks or checkov
+    scanner: str  # trivy, gitleaks, checkov, bandit or sonar
     rule: str  # the scanner's name for the problem, such as CVE-2026-1234
     title: str
     severity: str  # CRITICAL, HIGH, MEDIUM, LOW or UNKNOWN
@@ -21,7 +21,7 @@ class Finding:
     installed: str = ""
     fixed: str = ""  # the version that solves it, if there is one
     image: str = ""  # the container image it was found in, if any
-    kind: str = ""  # Trivy's word for it: os-pkgs or lang-pkgs
+    kind: str = ""  # Trivy: os-pkgs or lang-pkgs. SonarQube: security or quality
 
 
 def read_trivy(report: dict) -> list[Finding]:
@@ -52,7 +52,7 @@ def read_gitleaks(report: list) -> list[Finding]:
             rule=leak["RuleID"],
             title=leak.get("Description") or leak["RuleID"],
             severity="CRITICAL",
-            target=leak["File"],
+            target=leak["File"].removeprefix("/src/"),
             line=leak.get("StartLine"),
         )
         for leak in report
@@ -78,10 +78,66 @@ def read_checkov(report: dict | list) -> list[Finding]:
     ]
 
 
+def read_bandit(report: dict) -> list[Finding]:
+    """Bandit looks for mistakes in our own Python code."""
+    return [
+        Finding(
+            scanner="bandit",
+            rule=issue["test_id"],
+            title=issue["issue_text"],
+            severity=issue["issue_severity"],
+            target=issue["filename"].removeprefix("/src/"),
+            line=issue["line_number"],
+        )
+        for issue in report["results"]
+    ]
+
+
+SONAR = {
+    "BLOCKER": "HIGH",
+    "CRITICAL": "HIGH",
+    "HIGH": "HIGH",
+    "MAJOR": "MEDIUM",
+    "MEDIUM": "MEDIUM",
+    "MINOR": "LOW",
+    "LOW": "LOW",
+    "INFO": "LOW",
+}
+
+
+def read_sonar(report: dict) -> list[Finding]:
+    """SonarQube finds security mistakes and poor quality in our own code."""
+    findings = []
+    for issue in report["issues"]:
+        impacts = {
+            i["softwareQuality"]: i["severity"] for i in issue.get("impacts") or []
+        }
+        secure = "SECURITY" in impacts or issue.get("type") == "VULNERABILITY"
+        worst = impacts.get("SECURITY") or issue.get("severity")
+        worst = worst or next(iter(impacts.values()), "")
+        findings.append((issue, issue["rule"], worst, secure))
+    for spot in report["hotspots"]:
+        findings.append((spot, spot["ruleKey"], spot["vulnerabilityProbability"], True))
+    return [
+        Finding(
+            scanner="sonar",
+            rule=rule,
+            title=found["message"],
+            severity=SONAR.get(severity, "UNKNOWN"),
+            target=found["component"].split(":", 1)[-1],
+            line=found.get("line"),
+            kind="security" if secure else "quality",
+        )
+        for found, rule, severity, secure in findings
+    ]
+
+
 READERS = {
     "trivy-*.json": read_trivy,
     "gitleaks.json": read_gitleaks,
     "checkov.json": read_checkov,
+    "bandit.json": read_bandit,
+    "sonar.json": read_sonar,
 }
 
 

@@ -1,3 +1,7 @@
 .ruff_cache/
 # Downloaded threat data stays on this computer. The main .gitignore covers reports.
 data/
+# Terraform: what it knows about the server, and your own settings.
+*.tfstate*
+*.tfvars
+.terraform*

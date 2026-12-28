@@ -1,25 +1,23 @@
 #!/bin/sh
-# Runs inside the Trivy container. Looks for known security holes that have a fix.
-# HIGH and CRITICAL ones are reported. Only CRITICAL ones fail the build.
-set -u
-failed=0
+# Runs inside the Trivy container. Makes two reports of everything we release:
+#   trivy-*.json  known HIGH and CRITICAL security holes that have a fix
+#   sbom-*.json   every component inside it (an SBOM, in the CycloneDX format)
+# It only collects. The stage "Release gate" decides what stops the build.
+set -eu
 
 scan() {
     name="$1"
     shift
     echo "=== $name ==="
     trivy "$@" --quiet --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL \
-        --format json --output "/tmp/reports/trivy-$name.json" || exit 2
+        --format json --output "/tmp/reports/trivy-$name.json"
     trivy convert --quiet --format table "/tmp/reports/trivy-$name.json"
-    trivy "$@" --quiet --scanners vuln --ignore-unfixed --severity CRITICAL \
-        --exit-code 1 --format json --output /dev/null || failed=1
+    trivy "$@" --quiet --format cyclonedx --output "/tmp/reports/sbom-$name.json"
 }
 
 scan libraries fs /src/libraries
 scan backend-image image --input /src/backend.tar
 scan frontend-image image --input /src/frontend.tar
 
-if [ "$failed" = 1 ]; then
-    echo "A CRITICAL security hole has a fix. Update the package named above."
-fi
-exit "$failed"
+# The list of known holes changes every day, so keep the date of the one used.
+trivy version --format json > /tmp/reports/database-trivy.json

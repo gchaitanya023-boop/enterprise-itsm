@@ -9,7 +9,7 @@ import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
-from app.investigate import Cause
+from app.investigate import Cause, hide_text
 from app.remediate import Option
 
 
@@ -43,9 +43,12 @@ def check_ready(code: Path) -> None:
 def changed_text(text: str, cause: Cause, option: Option) -> str:
     end = "\r\n" if "\r\n" in text else "\n"
     lines = text.split(end)
-    if cause.line > len(lines) or lines[cause.line - 1].strip() != option.old:
+    line = lines[cause.line - 1] if cause.line <= len(lines) else ""
+    # A line with a secret is only known with its value hidden.
+    if option.old not in (line.strip(), hide_text(line)):
         raise ApplyError(f"{cause.file} has changed. Start again")
-    lines[cause.line - 1 : cause.line] = option.new
+    space = line[: len(line) - len(line.lstrip())]
+    lines[cause.line - 1 : cause.line] = [space + new for new in option.new]
     return end.join(lines)
 
 
@@ -59,6 +62,7 @@ def apply(code: Path, cause: Cause, option: Option, person: str) -> str:
     path.write_bytes(text.encode("utf-8"))
     git(code, "add", "--", cause.file)
     message = f"fix: {option.title}\n\nSuggested by the Remediation agent.\n"
+    message += f"Found by: {option.scanner}\n"
     git(code, "commit", "--message", f"{message}Approved by: {person}")
     return branch
 

@@ -4,7 +4,7 @@ import pytest
 
 from app.findings import Finding
 from app.investigate import Case, Cause
-from app.remediate import options_for, recommend
+from app.remediate import options_for, recommend, version_that_solves
 from app.threats import Threats
 from app.triage import triage
 
@@ -52,7 +52,7 @@ def test_the_name_is_found_with_any_tag(image):
         case("a/Dockerfile", "FROM old/nginx:1", scanner="checkov"),
         case("a/notes.txt", "", scanner="gitleaks"),
         case("a/package.json", '"react": "1"', "2"),
-        case("a/requirements.txt", "lib==1.0", "1.1", "2.0"),
+        case("a/requirements.txt", "lib==1.0", "1.1", "2.0b1"),
         case("a/requirements.txt", "lib==1.0", ""),
         case("a/requirements.txt", "lib>=1.0", "1.1"),
         Case(None, IMAGE.problems),
@@ -88,3 +88,18 @@ def test_a_bad_answer_falls_back_to_the_first_option(ask):
     advice = recommend(IMAGE, options, ask)
     assert (advice.option, advice.by_ai) == (options[0], False)
     assert advice.note
+
+
+@pytest.mark.parametrize(
+    ("installed", "fixes", "wanted"),
+    [
+        ("1.0", ["1.1", "1.3"], "1.3"),
+        ("1.9", ["1.10"], "1.10"),
+        ("2.0.1", ["1.26.17, 2.0.6"], "2.0.6"),
+        ("1.0", ["1.1", ""], ""),
+        ("3.0", ["2.0"], ""),
+    ],
+)
+def test_the_lowest_version_that_solves_every_hole(installed, fixes, wanted):
+    findings = [Finding("trivy", "A", "A", "HIGH", "x", fixed=fix) for fix in fixes]
+    assert version_that_solves(findings, installed) == wanted

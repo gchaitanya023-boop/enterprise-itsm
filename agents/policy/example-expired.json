@@ -1,0 +1,11 @@
+[
+  {
+    "issue": "CKV_DOCKER_3",
+    "where": "demo-job/Dockerfile",
+    "reason": "EXAMPLE for the demo: the same exception, but its time is over",
+    "owner": "gchaitanya023-boop",
+    "approved_by": "security-lead",
+    "approved_on": "2026-12-01",
+    "expires": "2026-12-15"
+  }
+]
