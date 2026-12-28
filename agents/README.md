@@ -89,7 +89,10 @@ and **plants problems there on purpose**. Then it runs the real scanners on it.
 | `5-sql-injection` | Bandit | Give the value apart from the query |
 | `6-old-library` | Trivy | The lowest version without known holes |
 | `7-unsafe-connection` | SonarQube | Check the certificate |
-| `8-code-quality` | SonarQube | Do not catch the signal to stop |
+| `8-code-quality` | SonarQube | Write the comparison directly |
+| `9-real-code-quality` | SonarQube | Write down what the button does |
+
+Number 9 is not planted: SonarQube found it in the real application.
 
 The AI explains each one, and recommends a fix where there is a choice. After the
 approval, the same scanner checks again. Never merge the branch `demo/examples`.

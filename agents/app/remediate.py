@@ -173,6 +173,33 @@ def sonar_options(rule: str, old: str) -> list[Option]:
                 "sonar",
             )
         ]
+    is_button = old.startswith("<button ") and old.endswith(">")
+    if rule == "typescript:S9011" and is_button and not re.search("type=|onClick", old):
+        return [
+            Option(
+                "name-the-button-type",
+                "Write down that this button sends the form",
+                "A browser already does this, so nothing changes for the user",
+                old,
+                (old.replace("<button ", '<button type="submit" ', 1),),
+                "sonar",
+            )
+        ]
+    # "not a == b" is harder to read than "a != b", and means the same.
+    turned = re.fullmatch(r"(if|elif|while) not (\w+) (==|!=) (\w+):", old)
+    if rule == "python:S1940" and turned:
+        word, left, sign, right = turned.groups()
+        opposite = "!=" if sign == "==" else "=="
+        return [
+            Option(
+                "simpler-comparison",
+                "Write the comparison directly, without the word not",
+                "The program does exactly the same, and is easier to read",
+                old,
+                (f"{word} {left} {opposite} {right}:",),
+                "sonar",
+            )
+        ]
     if rule == "python:S5754" and old == "except:":
         return [
             Option(

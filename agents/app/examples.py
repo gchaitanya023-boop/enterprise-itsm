@@ -53,12 +53,11 @@ def is_online(address: str) -> bool:
 AVERAGE = '''"""{note}"""
 
 
-def average_hours(hours: list[float]) -> float:
+def average_hours(hours: float, tickets: int) -> float:
     """The average time that it took to solve a ticket."""
-    try:
-        return sum(hours) / len(hours)
-    except:
-        return 0.0
+    if not tickets == 0:
+        return hours / tickets
+    return 0.0
 '''
 JOB = """# {note}
 FROM python:3.13-slim
@@ -88,6 +87,8 @@ SCANS = {
 SONAR_SCANS = {
     "7-unsafe-connection": "backend/app/demo_connection.py",
     "8-code-quality": "backend/app/demo_average.py",
+    # This one is not planted. SonarQube found it in the real application.
+    "9-real-code-quality": "frontend/src/components/ChangePassword.tsx",
 }
 
 

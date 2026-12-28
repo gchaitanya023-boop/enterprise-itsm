@@ -105,17 +105,21 @@ def fake_sonar(code, project):
     """Two mistakes in planted files, and one somewhere else in the project."""
     found = [("python:S1", "main", 1, "")]
     found += [("python:S4830", "demo_connection", 8, "verify=False")]
-    found += [("python:S5754", "demo_average", 8, "except:")]
+    found += [("python:S1940", "demo_average", 6, "if not")]
+    found += [("typescript:S9011", "ChangePassword", 2, "<button disabled")]
     report = {"project": project, "issues": [], "hotspots": []}
     for rule, name, line, sign in found:
-        lines = (code / f"backend/app/{name}.py").read_text().splitlines()
+        path = f"backend/app/{name}.py"
+        if rule == "typescript:S9011":
+            path = f"frontend/src/components/{name}.tsx"
+        lines = (code / path).read_text().splitlines()
         if sign and sign not in lines[line - 1]:
             continue
         quality = "SECURITY" if rule == "python:S4830" else "MAINTAINABILITY"
         report["issues"].append(
             {
                 "rule": rule,
-                "component": f"{project}:backend/app/{name}.py",
+                "component": f"{project}:{path}",
                 "line": line,
                 "message": "Change this",
                 "impacts": [{"softwareQuality": quality, "severity": "HIGH"}],
@@ -129,7 +133,9 @@ def made(tmp_path, monkeypatch):
     code = tmp_path / "project"
     (code / "backend/app").mkdir(parents=True)
     (code / "backend/app/main.py").write_text("")
-    (code / "frontend").mkdir()
+    (code / "frontend/src/components").mkdir(parents=True)
+    form = "<form>\n  <button disabled={busy} className={blue}>\n"
+    (code / "frontend/src/components/ChangePassword.tsx").write_text(form)
     (code / "frontend/Dockerfile").write_text(FRONTEND)
     subprocess.run(["git", "init", "-q", "-b", "main", str(code)], check=True)
     git(code, "config", "user.name", "Asha")
@@ -159,8 +165,8 @@ def fake_ai(messages, shape):
 
 def test_the_copy_has_every_problem_and_the_project_has_none(made):
     folder, found = made
-    assert found.pop("sonar-itsm-examples") == 3
-    assert [name[0] for name in sorted(found)] == list("12345678")
+    assert found.pop("sonar-itsm-examples") == 4
+    assert [name[0] for name in sorted(found)] == list("123456789")
     assert set(found.values()) == {1}
     assert git(folder / "project", "status", "--porcelain") == ""
     assert git(folder / "project", "branch", "--show-current") == "main"
@@ -198,7 +204,12 @@ def test_the_copy_has_every_problem_and_the_project_has_none(made):
             "backend/app/demo_connection.py",
             "    answer = requests.get(address, verify=True, timeout=10)",
         ),
-        ("8-code-quality", "backend/app/demo_average.py", "    except Exception:"),
+        ("8-code-quality", "backend/app/demo_average.py", "    if tickets != 0:"),
+        (
+            "9-real-code-quality",
+            "frontend/src/components/ChangePassword.tsx",
+            '  <button type="submit" disabled={busy} className={blue}>',
+        ),
     ],
 )
 def test_each_problem_is_fixed_and_proven(made, name, file, line):
