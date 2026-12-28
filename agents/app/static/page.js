@@ -136,6 +136,9 @@ function remediation(run) {
   return parts
 }
 
+const counted = ({ scanner = 'trivy' }) =>
+  scanner === 'trivy' ? 'This counts high and critical holes that have a fix.' : `Checked again with ${plain(scanner)}, in the changed file.`
+
 function sending(run) {
   if (run.share) {
     return [
@@ -152,7 +155,7 @@ function validation(run) {
   const { check, branch } = run.state
   return [
     make('div', { className: check.verdict === 'FIXED' ? 'result good' : 'result' }, make('strong', {}, plain(check.verdict)), `${check.before} findings before, ${check.left + check.new} now`),
-    make('p', {}, `${check.gone} gone, ${check.left} left, ${check.new} new. This counts high and critical holes that have a fix.`),
+    make('p', {}, `${check.gone} gone, ${check.left} left, ${check.new} new. ${counted(check)}`),
     check.open.length ? make('ul', {}, ...check.open.slice(0, 10).map((line) => make('li', {}, line))) : null,
     make('p', {}, `The change is on the branch ${branch}, not on main.`),
     ...sending(run),
@@ -184,7 +187,7 @@ function drawRun(run) {
           make('h3', {}, name),
           make('p', {}, question),
           ...(parts || []),
-          working ? make('p', {}, name === 'Validation' ? 'Building and scanning the fixed image. This can take some minutes...' : 'Working. The AI can take a minute or two...') : null,
+          working ? make('p', {}, name === 'Validation' ? 'Making the change and scanning it again. This can take some minutes...' : 'Working. The AI can take a minute or two...') : null,
         )
       }),
     ),

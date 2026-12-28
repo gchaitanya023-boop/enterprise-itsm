@@ -20,6 +20,7 @@ pipeline {
         GITLEAKS = 'zricethezav/gitleaks:v8.30.1'
         CHECKOV = 'bridgecrew/checkov:3.2.510'
         TRIVY = 'aquasec/trivy:0.76.2'
+        PYTHON = 'python:3.13-slim'
 
         // Not a real secret: it signs logins only inside this short-lived test copy.
         CI_JWT_SECRET = "throwaway-signing-key-for-test-build-${env.BUILD_NUMBER}"
@@ -37,13 +38,13 @@ pipeline {
             }
         }
 
-        // The security stages turn red when they find something, but the build goes
-        // on, so that one run shows every problem.
+        // The scanners only collect. A scan turns red when the scanner itself fails.
+        // What was found is judged later, in the stage "Release gate".
         stage('Secrets: Gitleaks') {
             steps {
                 catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
                     sh '''
-                        sh scripts/ci/scan.sh gitleaks . -- $GITLEAKS git /src --redact --verbose \
+                        sh scripts/ci/scan.sh gitleaks . -- $GITLEAKS git /src --redact --verbose --exit-code 0 \
                             --report-format json --report-path /tmp/reports/gitleaks.json
                     '''
                 }
@@ -54,7 +55,7 @@ pipeline {
             steps {
                 catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
                     sh '''
-                        sh scripts/ci/scan.sh checkov . -- $CHECKOV --directory /src --compact --quiet \
+                        sh scripts/ci/scan.sh checkov . -- $CHECKOV --directory /src --compact --quiet --soft-fail \
                             --framework dockerfile kubernetes terraform \
                             --output cli --output json --output-file-path console,/tmp/reports/checkov.json
                     '''
@@ -127,6 +128,19 @@ pipeline {
             post {
                 always {
                     sh 'rm -rf scan'
+                }
+            }
+        }
+
+        // Fixed rules and the written policy decide here, never the AI. A missing, old
+        // or broken report stops the release too.
+        stage('Release gate') {
+            steps {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                    sh '''
+                        sh scripts/ci/scan.sh gate . --network none --workdir /src/agents \
+                            -- $PYTHON python -m app.gate /src/reports --out /tmp/reports
+                    '''
                 }
             }
         }

@@ -221,6 +221,40 @@ def fetch_reports() -> int:
     return 0
 
 
+def make_examples(folder: Path) -> int:
+    from app.examples import make
+
+    try:
+        found = make(HERE.parent, folder.resolve(), HERE / "reports")
+    except (ApplyError, VerifyError) as problem:
+        print(f"STOP: {problem}")
+        return 2
+    for name, count in found.items():
+        print(f"  {name}: {count} finding(s)")
+    print(f"Next: python -m app web --code {folder}")
+    return 0 if all(found.values()) else 1
+
+
+def ask_sonar(given: argparse.Namespace) -> int:
+    from app import sonar
+    from app.examples import ask_sonar
+
+    try:
+        if given.stop:
+            sonar.stop()
+            print("SonarQube is stopped. Its results are kept")
+            return 0
+        found = ask_sonar(given.code.resolve(), HERE / "reports")
+    except (ApplyError, VerifyError) as problem:
+        print(f"STOP: {problem}")
+        return 2
+    for name, count in found.items():
+        print(f"  {name}: {count} finding(s)")
+    mine = sonar.account(sonar.DATA)
+    print(f"See them on http://localhost:9000 as {mine['user']} {mine['password']}")
+    return 0
+
+
 def keep_runs() -> int:
     from app.web import keep
 
@@ -239,6 +273,13 @@ def main() -> int:
     command.add_argument("--port", type=int, default=8100)
     command.add_argument("--host", default="127.0.0.1")
     command.add_argument("--saved", action="store_true", help="only show saved runs")
+    command = commands.add_parser("examples", help="a copy with planted problems")
+    command.add_argument("folder", type=Path, help="a new folder outside the project")
+    command = commands.add_parser("sonar", help="check the code with SonarQube")
+    command.add_argument(
+        "code", type=Path, nargs="?", default=HERE.parent, help="project folder"
+    )
+    command.add_argument("--stop", action="store_true", help="give its memory back")
     commands.add_parser("fetch", help="get the newest reports from Jenkins")
     commands.add_parser("keep", help="save the newest runs, to show them elsewhere")
     command = commands.add_parser("resume", help="answer a run that is still waiting")
@@ -264,6 +305,10 @@ def main() -> int:
 
     if given.command == "web":
         return web(given)
+    if given.command == "examples":
+        return make_examples(given.folder)
+    if given.command == "sonar":
+        return ask_sonar(given)
     if given.command == "fetch":
         return fetch_reports()
     if given.command == "keep":

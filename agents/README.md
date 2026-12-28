@@ -58,6 +58,49 @@ The AI needs `ollama pull qwen3.5:2b` once. `verify` needs Docker instead.
 
 `reports` holds the scanner reports. It is not saved to Git.
 
+## The release gate
+
+`python -m app.gate reports/latest` decides if a release may go out. It uses the reports
+and `policy/policy.json`, and **never the AI**. Jenkins runs it in every build.
+
+| Answer | Meaning |
+|---|---|
+| ALLOW | Every scan worked, and nothing breaks the policy |
+| DENY | A secret, a critical hole or an unsafe setting is left |
+| SCAN ERROR | A report is missing, old or broken. This is not the same as "nothing found" |
+
+It also writes `risk-register.csv`: each problem once, with the component in the SBOM,
+the reports that prove it, the decision and the owner. An accepted risk goes into
+`policy/exceptions.json` through a pull request, with an owner, an approver and an end
+date of at most 30 days. A secret can never be accepted.
+
+## One example of every problem
+
+`python -m app examples <new folder>` copies the project to its own branch and folder,
+and **plants problems there on purpose**. Then it runs the real scanners on it.
+`python -m app sonar <that folder>` adds what SonarQube finds.
+
+| Reports | Found by | Safe fix |
+|---|---|---|
+| `1-password-leak` | Gitleaks, SonarQube | Read the value from the environment |
+| `2-unsafe-setting` | Checkov | Do not start as root |
+| `3-known-hole` | Trivy | The approved image, with updates |
+| `4-weak-hash` | Bandit | SHA-256 in place of MD5 |
+| `5-sql-injection` | Bandit | Give the value apart from the query |
+| `6-old-library` | Trivy | The lowest version without known holes |
+| `7-unsafe-connection` | SonarQube | Check the certificate |
+| `8-code-quality` | SonarQube | Write the comparison directly |
+| `9-real-code-quality` | SonarQube | Write down what the button does |
+
+Number 9 is not planted: SonarQube found it in the real application.
+
+The AI explains each one, and recommends a fix where there is a choice. After the
+approval, the same scanner checks again. Never merge the branch `demo/examples`.
+Other problems that SonarQube finds are explained, and a person has to solve them.
+
+`python -m app sonar` without a folder checks the real project. SonarQube needs about
+3 GB of memory: `python -m app sonar --stop` gives it back, and keeps the results.
+
 ## Show it on another computer
 
 1. Finish some runs on the web page, then run `python -m app keep`. It copies the
@@ -85,5 +128,16 @@ of memory. `deploy/kubernetes` holds the files, and Checkov scans them in Jenkin
 
 Terraform can create that server and set up everything on it. In AWS CloudShell, in the
 folder `deploy/terraform`: `sh tf.sh init`, `sh tf.sh plan`, and then `sh tf.sh apply`.
+
+## Everything on the server
+
+`deploy/lab.sh` puts all agents, the AI model, the scanners and SonarQube on the server.
+The laptop then needs only PuTTY. Here the fixes are live, and not saved runs:
+
+    sudo git clone <address of the repository> /opt/lab
+    sudo sh /opt/lab/agents/deploy/lab.sh
+
+Terraform does this by itself, with the branch that is used in CloudShell. For that, the
+repository must be public while the server is being made.
 
 Threat data: CISA KEV catalog, and EPSS by FIRST (https://www.first.org/epss).

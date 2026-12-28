@@ -26,11 +26,16 @@ provider "aws" {
 }
 
 variable "my_ip" {
-  description = "The public address of the laptop that uses PuTTY"
+  description = "The public address that PuTTY uses, or a small range such as x.x.x.0/24"
   type        = string
   validation {
-    condition     = can(cidrnetmask("${var.my_ip}/32"))
-    error_message = "Give one address, such as 203.0.113.7"
+    # One address counts as /32. Anything larger than 256 addresses is refused.
+    condition = try(
+      tonumber(split("/", "${var.my_ip}/32")[1]) >= 24 &&
+      cidrsubnet(join("/", slice(split("/", "${var.my_ip}/32"), 0, 2)), 0, 0) != "",
+      false
+    )
+    error_message = "Give one address, such as 203.0.113.7, or a range up to /24"
   }
 }
 
@@ -40,15 +45,31 @@ variable "key_name" {
 }
 
 variable "instance_type" {
-  description = "Kubernetes needs 4 GB of memory"
+  description = "The lab with SonarQube and the AI needs 8 GB, and better 16 GB"
   type        = string
-  default     = "t3.medium"
+  default     = "t3.xlarge"
 }
 
 variable "docker_hub_name" {
   description = "Where the ready-made images are"
   type        = string
   default     = "gopagonichaitanya"
+}
+
+variable "repository" {
+  description = "The code for the lab. It must be public, because the server has no sign-in"
+  type        = string
+  default     = "https://github.com/gchaitanya023-boop/enterprise-itsm.git"
+}
+
+variable "branch" {
+  description = "tf.sh fills this in: the branch that you use in CloudShell"
+  type        = string
+  default     = "main"
+  validation {
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9._/-]*$", var.branch))
+    error_message = "This is not the name of a branch"
+  }
 }
 
 # The newest Ubuntu 24.04, from Canonical itself.
@@ -61,7 +82,12 @@ data "aws_ami" "ubuntu" {
   }
 }
 
-# The web pages are not open to anyone. Only SSH is, and only for one address.
+locals {
+  # The company network can change the last number, so a small range is allowed too.
+  laptop = cidrsubnet(join("/", slice(split("/", "${var.my_ip}/32"), 0, 2)), 0, 0)
+}
+
+# The web pages are not open to anyone. Only SSH is, and only for this address.
 resource "aws_security_group" "server" {
   name_prefix = "agentic-devsecops-"
   description = "SSH from one laptop only"
@@ -71,7 +97,7 @@ resource "aws_security_group" "server" {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = ["${var.my_ip}/32"]
+    cidr_blocks = [local.laptop]
   }
 
   egress {
@@ -105,7 +131,7 @@ resource "aws_instance" "server" {
   ebs_optimized          = true
 
   root_block_device {
-    volume_size = 25
+    volume_size = 60
     volume_type = "gp3"
     encrypted   = true
   }
@@ -125,19 +151,23 @@ resource "aws_instance" "server" {
     umask 077
     exec >/root/setup.log 2>&1
     apt-get update
-    apt-get install -y docker.io docker-compose-v2
+    apt-get install -y docker.io docker-compose-v2 git
     docker run --rm ${var.docker_hub_name}/devsecops-agents:demo tar -c deploy | tar -x
     sh deploy/setup.sh ${var.docker_hub_name}
-    sh deploy/kubernetes.sh
+    sh deploy/kubernetes.sh || echo "Kubernetes did not start. The lab goes on"
+    # The scanners run as other users, so they must be able to read the code.
+    umask 022
+    GIT_TERMINAL_PROMPT=0 git clone --branch ${var.branch} ${var.repository} /opt/lab
+    sh /opt/lab/agents/deploy/lab.sh >/root/lab.log 2>&1
   SCRIPT
 
   tags = {
     Name = "agentic-devsecops"
   }
 
-  # A newer Ubuntu image must not replace a server that is in use.
+  # A newer Ubuntu image or script must not touch a server that is in use.
   lifecycle {
-    ignore_changes = [ami]
+    ignore_changes = [ami, user_data]
   }
 }
 
@@ -146,5 +176,5 @@ output "putty_host_name" {
 }
 
 output "next_step" {
-  value = "Connect with PuTTY, and wait until this ends: cloud-init status --wait"
+  value = "Connect with PuTTY, and follow the setup: sudo tail -F /root/setup.log /root/lab.log"
 }

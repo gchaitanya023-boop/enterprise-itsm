@@ -40,6 +40,8 @@ def judge(finding: Finding, threats: Threats) -> tuple[Priority, str]:
     chance = threats.chance.get(finding.rule, 0)
     if finding.scanner == "gitleaks":
         return Priority.NOW, "A secret was leaked. Replace it, then remove it"
+    if finding.kind == "quality":
+        return Priority.LATER, "Poor code quality. It is not a security hole"
     if finding.rule in threats.attacked:
         return Priority.NOW, "Attackers are using this hole right now (CISA KEV)"
     if finding.severity == "CRITICAL":
@@ -50,6 +52,8 @@ def judge(finding: Finding, threats: Threats) -> tuple[Priority, str]:
         known = finding.rule in threats.chance
         reason = "High severity, but an attack looks unlikely so far"
         return Priority.SOON, reason if known else "High severity"
+    if finding.severity == "MEDIUM":
+        return Priority.SOON, "Medium severity"
     if finding.scanner == "checkov":
         return Priority.SOON, "An unsafe setting"
     return Priority.LATER, "Low risk"

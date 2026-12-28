@@ -103,19 +103,51 @@ def in_library_list(finding: Finding, code: Path) -> Cause | None:
     return None
 
 
+def hide_text(line: str) -> str:
+    """Keeps the name of a setting, and hides its value. Empty if that is not sure."""
+    match = re.fullmatch(r"(\w+\s*=\s*)([\"']).+\2", line.strip())
+    return f'{match.group(1)}"(hidden)"' if match else ""
+
+
+# Checkov often names a whole file. These rules belong to one line of it.
+LINES = {
+    "CKV_DOCKER_3": (
+        r"^\s*(CMD|ENTRYPOINT)\b",
+        "The program starts here, still as root",
+    ),
+}
+
+
+def is_secret(finding: Finding) -> bool:
+    # S2068 and S6418 are the names that SonarQube uses for passwords in the code.
+    number = finding.rule.rpartition(":")[2]
+    return finding.scanner == "gitleaks" or number in ("S2068", "S6418")
+
+
 def in_named_file(finding: Finding, code: Path) -> Cause | None:
     path = (code / finding.target).resolve()
     if not path.is_relative_to(code.resolve()):
         return None
-    if finding.scanner == "gitleaks":
-        # Old commits are scanned too, so the file may be gone. Never show the line.
-        why = "The secret was saved here, now or in an older commit"
-        return Cause(finding.target, finding.line or 1, "", why)
     lines = read_lines(path) if path.is_file() else []
     number = finding.line or 1
+    if is_secret(finding):
+        # Old commits are scanned too, so the file may be gone. Never show the value.
+        text = hide_text(lines[number - 1]) if number <= len(lines) else ""
+        why = "The secret was saved here, now or in an older commit"
+        return Cause(finding.target, number, text, why)
+    why = "The scanner reported this part of the file"
+    if finding.rule == "B608":
+        why = "It builds a database query out of text"
+        if "import sqlite3" in lines:
+            why += ", for sqlite3"
+    if finding.rule in LINES:
+        pattern, why = LINES[finding.rule]
+        found = [n for n, line in enumerate(lines, 1) if re.match(pattern, line)]
+        if not found:
+            return None
+        number = found[-1]
     if number > len(lines):
         return None
-    why = "The scanner reported this part of the file"
     return Cause(finding.target, number, lines[number - 1].strip(), why)
 
 

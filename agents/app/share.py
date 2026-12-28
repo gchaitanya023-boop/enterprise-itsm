@@ -37,6 +37,14 @@ def share(code: Path, branch: str) -> dict:
         raise ApplyError("Only a fix by the agents can be sent")
     name = repository(git(code, "remote", "get-url", "origin"))
     base = base_of(code, branch)
+    if base == "main" and git(code, "branch", "-r", "--list", "origin/main"):
+        try:
+            git(code, "merge-base", "--is-ancestor", f"{branch}~1", "origin/main")
+        except ApplyError as problem:
+            # Otherwise the pull request would bring the unfinished work into main.
+            raise ApplyError(
+                "First push the branch that this fix started from"
+            ) from problem
     git(code, "push", "origin", f"refs/heads/{branch}:refs/heads/{branch}")
     page = f"https://github.com/{name}/compare/{base}...{branch}?expand=1"
     return {"url": page, "into": base}

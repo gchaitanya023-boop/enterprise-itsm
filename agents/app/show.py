@@ -11,7 +11,12 @@ def show_check(check: dict) -> None:
     print(f"  New:    {check['new']}")
     for line in check["open"][:SHOWN]:
         print(f"  - {line}")
-    print("This counts HIGH and CRITICAL holes that have a fix, as Jenkins does.")
+    if check.get("scanner", "trivy") == "trivy":
+        print("This counts HIGH and CRITICAL holes that have a fix, as Jenkins does.")
+    else:
+        print(
+            f"Checked again with {check['scanner'].capitalize()}, in the changed file."
+        )
 
 
 def show_triage(state: dict) -> None:
