@@ -44,7 +44,7 @@ pipeline {
             steps {
                 catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
                     sh '''
-                        sh scripts/ci/scan.sh gitleaks . -- $GITLEAKS git /src --redact --verbose --exit-code 0 \
+                        sh scripts/ci/scan.sh gitleaks . -- $GITLEAKS git /src --redact --verbose --exit-code 0 --log-opts=HEAD \
                             --report-format json --report-path /tmp/reports/gitleaks.json
                     '''
                 }
