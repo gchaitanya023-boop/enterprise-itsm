@@ -108,6 +108,10 @@ until curl -fs -o /dev/null "http://127.0.0.1:$port/"; do
     sleep 2
 done
 
+if [ -f "$agents/deploy/extra_users.sh" ]; then
+    sh "$agents/deploy/extra_users.sh" || echo "The extra users were not added"
+fi
+
 cat <<END
 
 LAB READY. Make two PuTTY tunnels: $port to localhost:$port, and 9000 to localhost:9000.
@@ -115,3 +119,8 @@ LAB READY. Make two PuTTY tunnels: $port to localhost:$port, and 9000 to localho
   Security agents   http://localhost:$port
   SonarQube         http://localhost:9000   (its name and password are shown above)
 END
+
+sh "$agents/deploy/jenkins.sh" || echo "Jenkins did not start"
+# SonarQube comes back by itself after a stop and start of the server.
+docker update --restart unless-stopped itsm-sonarqube >/dev/null || true
+sh "$agents/deploy/public.sh" || echo "The public pages were not opened"

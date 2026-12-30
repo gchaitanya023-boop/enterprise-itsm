@@ -96,4 +96,4 @@ Start each piece of work on its own branch, push it, merge the pull request on G
 - [x] Incidents, SLA timers, escalation and dashboard
 - [x] Docker images
 - [ ] Jenkins, security scans, Kubernetes and Terraform
-- [ ] Service requests, knowledge base and notifications, if time allows
+- [ ] Service requests, knowledge base and notifications, if time allows it now

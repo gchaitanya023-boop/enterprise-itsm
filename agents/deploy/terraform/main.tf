@@ -56,6 +56,22 @@ variable "docker_hub_name" {
   default     = "gopagonichaitanya"
 }
 
+variable "app_open" {
+  description = "Everybody on the internet may open the sample app. Set by: sh tf.sh open"
+  type        = bool
+  default     = false
+}
+
+variable "tools_from" {
+  description = "Who may open the agents, Jenkins and SonarQube: one address, or: everyone (SSH too)"
+  type        = string
+  default     = ""
+  validation {
+    condition     = contains(["", "everyone"], var.tools_from) || can(cidrnetmask("${var.tools_from}/32"))
+    error_message = "Give one address, such as 203.0.113.7, or the word everyone"
+  }
+}
+
 variable "repository" {
   description = "The code for the lab. It must be public, because the server has no sign-in"
   type        = string
@@ -97,7 +113,33 @@ resource "aws_security_group" "server" {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = [local.laptop]
+    cidr_blocks = [var.tools_from == "everyone" ? "0.0.0.0/0" : local.laptop]
+  }
+
+  # public.sh answers on these ports, and every page has a login.
+  dynamic "ingress" {
+    for_each = var.app_open ? ["app"] : []
+    content {
+      description = "The sample app, for everybody"
+      from_port   = 3000
+      to_port     = 3000
+      protocol    = "tcp"
+      cidr_blocks = ["0.0.0.0/0"]
+    }
+  }
+
+  dynamic "ingress" {
+    for_each = {
+      for name, port in { agents = 8200, jenkins = 8090, sonarqube = 9000 } :
+      name => port if var.tools_from != ""
+    }
+    content {
+      description = "Behind a login: ${ingress.key}"
+      from_port   = ingress.value
+      to_port     = ingress.value
+      protocol    = "tcp"
+      cidr_blocks = [var.tools_from == "everyone" ? "0.0.0.0/0" : "${var.tools_from}/32"]
+    }
   }
 
   egress {
