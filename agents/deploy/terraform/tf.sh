@@ -4,6 +4,9 @@
 #
 #   sh tf.sh init | plan | apply | destroy
 #   sh tf.sh ip ADDRESS     remembers the address that PuTTY really uses
+#   sh tf.sh open ADDRESS   opens the app for all, and the tools for one address
+#   sh tf.sh open everyone  opens all of them and SSH for all. Run public.sh first
+#   sh tf.sh close          closes them again
 set -eu
 
 version=1.17.3
@@ -42,6 +45,24 @@ if [ "${1:-}" = ip ]; then
     [ -f "$settings" ] || { echo "Run this first: sh tf.sh init" && exit 1; }
     sed -i '/^my_ip/d' "$settings"
     printf 'my_ip    = "%s.0/24"\n' "${new%.*}" >>"$settings"
+    echo "Saved. It is used from the next: sh tf.sh apply"
+    exit 0
+fi
+
+if [ "${1:-}" = open ] || [ "${1:-}" = close ]; then
+    [ -f "$settings" ] || { echo "Run this first: sh tf.sh init" && exit 1; }
+    if [ "$1" = open ]; then
+        new=$(printf '%s' "${2:-}" | grep -Ex 'everyone|([0-9]{1,3}\.){3}[0-9]{1,3}' | grep -v '^0\.') || {
+            echo "Give the one address that may open the agents, Jenkins and SonarQube:"
+            echo "open https://checkip.amazonaws.com there. For example: sh tf.sh open 203.0.113.7"
+            echo "For all addresses: sh tf.sh open everyone"
+            exit 1
+        }
+    fi
+    sed -i -e '/^app_open/d' -e '/^tools_from/d' "$settings"
+    if [ "$1" = open ]; then
+        printf 'app_open = true\ntools_from = "%s"\n' "$new" >>"$settings"
+    fi
     echo "Saved. It is used from the next: sh tf.sh apply"
     exit 0
 fi
