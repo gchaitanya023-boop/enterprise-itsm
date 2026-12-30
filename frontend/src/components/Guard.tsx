@@ -15,7 +15,7 @@ export default function Guard({ roles }: { roles?: Role[] }) {
         <p>Check that the backend and database are running.</p>
         <button
           onClick={() => void reload()}
-          className="mt-4 rounded bg-action px-4 py-2 font-semibold text-white hover:bg-action-dark"
+          className="mt-4 rounded-full bg-action px-5 py-2.5 font-semibold text-white hover:bg-action-dark"
         >
           Try again
         </button>

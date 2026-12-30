@@ -45,7 +45,7 @@ export default function UsersPage() {
   return (
     <div className="p-6 sm:p-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl">Users</h1>
+        <h1 className="text-5xl">Users</h1>
         <Link to="/users/new" className={primaryButton}>
           Add user
         </Link>
@@ -104,7 +104,7 @@ export default function UsersPage() {
       ) : data.items.length === 0 ? (
         <p className="mt-8">No users match. Change the search or filters.</p>
       ) : (
-        <div className="mt-6 overflow-x-auto border border-line bg-white">
+        <div className="mt-6 overflow-x-auto border-t border-line">
           <table className="w-full min-w-2xl text-left">
             <thead className="border-b border-line text-muted">
               <tr>
@@ -133,7 +133,7 @@ export default function UsersPage() {
                     {user.is_active ? (
                       'Active'
                     ) : (
-                      <span className="rounded bg-mist px-2 py-1 text-muted">Deactivated</span>
+                      <span className="rounded bg-white px-2 py-1 text-muted">Deactivated</span>
                     )}
                   </td>
                 </tr>

@@ -17,7 +17,7 @@ export default function TeamsPage() {
 
   return (
     <div className="max-w-2xl p-6 sm:p-10">
-      <h1 className="text-3xl">Support teams</h1>
+      <h1 className="text-5xl">Support teams</h1>
       <NameList
         path="/teams"
         newLabel="New team"

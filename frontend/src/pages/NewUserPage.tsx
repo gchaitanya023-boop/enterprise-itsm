@@ -48,7 +48,7 @@ export default function NewUserPage() {
 
   return (
     <div className="max-w-xl p-6 sm:p-10">
-      <h1 className="text-3xl">Add user</h1>
+      <h1 className="text-5xl">Add user</h1>
       <form onSubmit={(event) => void submit(event)} className="mt-6 space-y-5">
         <label className="block font-semibold">
           Work email

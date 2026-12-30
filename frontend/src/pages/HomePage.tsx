@@ -17,7 +17,7 @@ export default function HomePage() {
 
   return (
     <div className="max-w-3xl p-6 sm:p-10">
-      <h1 className="text-3xl break-words">Welcome, {user.full_name}</h1>
+      <h1 className="text-5xl break-words">Welcome, {user.full_name}</h1>
       <p className="mt-2 text-lg">Is something not working?</p>
       <div className="mt-4 flex flex-wrap gap-3">
         <Link to="/incidents/new" className={primaryButton}>

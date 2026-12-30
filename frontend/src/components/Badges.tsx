@@ -2,8 +2,8 @@ import { priorities, statuses } from '../incident'
 import type { Priority, Status } from '../incident'
 
 const priorityLook: Record<Priority, string> = {
-  low: 'bg-mist text-ink',
-  medium: 'bg-mist text-ink',
+  low: 'bg-white text-ink',
+  medium: 'bg-white text-ink',
   high: 'bg-tag text-ink',
   critical: 'bg-danger text-white',
 }

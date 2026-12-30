@@ -26,14 +26,14 @@ export default function StatusPage() {
 
   return (
     <div className="max-w-3xl p-6 sm:p-10">
-      <h1 className="text-3xl">System status</h1>
+      <h1 className="text-5xl">System status</h1>
       <p role="status" className={`mt-4 text-lg ${status === 'down' ? 'text-danger' : ''}`}>
         {messages[status]}
       </p>
       <button
         onClick={() => void check()}
         disabled={status === 'checking'}
-        className="mt-6 rounded bg-action px-4 py-2 font-semibold text-white hover:bg-action-dark disabled:opacity-60"
+        className="mt-6 rounded-full bg-action px-5 py-2.5 font-semibold text-white hover:bg-action-dark disabled:opacity-60"
       >
         Check again
       </button>

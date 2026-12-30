@@ -33,7 +33,7 @@ export default function NewIncidentPage() {
 
   return (
     <div className="max-w-xl p-6 sm:p-10">
-      <h1 className="text-3xl">Raise an incident</h1>
+      <h1 className="text-5xl">Raise an incident</h1>
       <p className="mt-1 text-muted">Tell IT what is not working.</p>
       <form onSubmit={(event) => void submit(event)} className="mt-6 space-y-5">
         <label className="block font-semibold">

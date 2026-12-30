@@ -49,7 +49,7 @@ export default function IncidentsPage() {
   return (
     <div className="p-6 sm:p-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl">{staff ? 'Incidents' : 'My incidents'}</h1>
+        <h1 className="text-5xl">{staff ? 'Incidents' : 'My incidents'}</h1>
         <Link to="/incidents/new" className={primaryButton}>
           Raise incident
         </Link>
@@ -119,7 +119,7 @@ export default function IncidentsPage() {
         </p>
       ) : (
         <>
-          <div className="mt-6 overflow-x-auto border border-line bg-white">
+          <div className="mt-6 overflow-x-auto border-t border-line">
             <table className="w-full min-w-5xl text-left">
               <thead className="border-b border-line text-muted">
                 <tr>

@@ -4,6 +4,7 @@ import LoadState from '../components/LoadState'
 import { secondaryButton } from '../components/styles'
 import TrendChart from '../components/TrendChart'
 import type { Day } from '../components/TrendChart'
+import WaterLevel from '../components/WaterLevel'
 import { categories, priorities, statuses } from '../incident'
 import type { Category, Priority, Status } from '../incident'
 import { useLoad } from '../useLoad'
@@ -29,44 +30,50 @@ export default function DashboardPage() {
   if (!data) return <LoadState error={error} retry={reload} />
 
   return (
-    <div className="max-w-6xl p-6 sm:p-10">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl">Dashboard</h1>
-        <button onClick={reload} className={secondaryButton}>
-          Refresh
-        </button>
+    <div className="p-6 sm:p-10">
+      <div className="grid items-center gap-10 md:grid-cols-2">
+        <div>
+          <h1 className="text-5xl xl:text-7xl">
+            {data.open} {data.open === 1 ? 'ticket' : 'tickets'} still open
+          </h1>
+          <p className="mt-6 max-w-md text-xl">
+            {data.resolved === 0 ? (
+              'Nothing was resolved in the last 30 days.'
+            ) : (
+              <>
+                {data.resolved} resolved in the last 30 days,{' '}
+                <strong>{data.sla_met_percent}% in time</strong>. On average it took {data.average_hours} hours, not counting time on hold.
+              </>
+            )}
+          </p>
+          <button type="button" onClick={reload} className={`${secondaryButton} mt-8`}>
+            Refresh
+          </button>
+        </div>
+        <div className="mx-auto w-full max-w-lg">
+          <WaterLevel percent={data.resolved === 0 ? null : data.sla_met_percent} />
+        </div>
       </div>
 
-      <h2 className="mt-8 text-xl">Open now</h2>
-      <div className="mt-3 grid grid-cols-2 border-t border-l border-line bg-white lg:grid-cols-4">
+      <div className="mt-12 grid grid-cols-2 gap-x-10 gap-y-6 lg:grid-cols-4">
         <Total label="Open" value={data.open} to="/incidents?state=open" />
+        <Total label="Overdue" value={data.overdue} to="/incidents?attention=overdue" urgent />
         <Total
           label="Not assigned"
           value={data.unassigned}
           to="/incidents?state=open&assigned=nobody"
         />
-        <Total label="Overdue" value={data.overdue} to="/incidents?attention=overdue" urgent />
         <Total label="Escalated" value={data.escalated} to="/incidents?attention=escalated" />
       </div>
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-3">
+      <div className="mt-16 grid gap-12 lg:grid-cols-3">
         <Bars title="By status" values={data.open_by_status} names={statuses} />
         <Bars title="By priority" values={data.open_by_priority} names={priorities} />
         <Bars title="By category" values={data.open_by_category} names={categories} />
       </div>
 
-      <h2 className="mt-12 text-xl">Resolved in the last 30 days</h2>
-      {data.resolved === 0 ? (
-        <p className="mt-2 text-muted">Nothing was resolved in this period.</p>
-      ) : (
-        <p className="mt-2 text-lg">
-          {data.resolved} resolved, <strong>{data.sla_met_percent}% in time</strong>. On average it
-          took {data.average_hours} hours, not counting time on hold.
-        </p>
-      )}
-
-      <h2 className="mt-12 text-xl">Raised and resolved each day</h2>
-      <div className="mt-3 border border-line bg-white p-4">
+      <h2 className="mt-16 text-xl">Raised and resolved each day</h2>
+      <div className="mt-4">
         <TrendChart days={data.last_days} />
         <details className="mt-3">
           <summary className="cursor-pointer text-action">Show as a table</summary>
@@ -99,10 +106,10 @@ type TotalProps = { label: string; value: number; to: string; urgent?: boolean }
 /** A number that opens the incidents it counts. */
 function Total({ label, value, to, urgent }: TotalProps) {
   return (
-    <Link to={to} className="border-r border-b border-line p-5 hover:bg-mist">
+    <Link to={to} className="border-t border-line pt-4 hover:border-action">
       <span className="block text-muted">{label}</span>
       <span
-        className={`font-display text-4xl font-semibold ${urgent && value > 0 ? 'text-danger' : ''}`}
+        className={`text-5xl font-light ${urgent && value > 0 ? 'text-danger' : ''}`}
       >
         {value}
       </span>
@@ -129,9 +136,9 @@ function Bars<Key extends string>({ title, values, names }: BarsProps<Key>) {
               <dt>{names[key]}</dt>
               <dd className="font-semibold">{count}</dd>
             </div>
-            <div className="mt-1 h-2 bg-line/60" aria-hidden="true">
+            <div className="mt-1 h-1.5 rounded-full bg-line/60" aria-hidden="true">
               <div
-                className="h-full rounded-r bg-action"
+                className="h-full rounded-full bg-action"
                 style={{ width: `${(100 * count) / largest}%` }}
               />
             </div>
