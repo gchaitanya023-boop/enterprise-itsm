@@ -39,7 +39,7 @@ export default function AuditPage() {
 
   return (
     <div className="p-6 sm:p-10">
-      <h1 className="text-3xl">Audit log</h1>
+      <h1 className="text-5xl">Audit log</h1>
       <p className="mt-1 text-muted">Who did what, and when. Entries cannot be edited or deleted.</p>
       <label className="mt-6 block max-w-xs font-semibold">
         Show
@@ -61,7 +61,7 @@ export default function AuditPage() {
         <LoadState error={error} retry={reload} />
       ) : (
         <>
-          <div className="mt-6 overflow-x-auto border border-line bg-white">
+          <div className="mt-6 overflow-x-auto border-t border-line">
             <table className="w-full min-w-3xl text-left">
               <thead className="border-b border-line text-muted">
                 <tr>

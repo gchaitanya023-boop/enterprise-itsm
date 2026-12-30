@@ -41,6 +41,7 @@ test('staff see totals that link to the matching incidents', async () => {
   expect(overdue.textContent).toBe('Overdue3')
   expect(overdue.getAttribute('href')).toBe('/incidents?attention=overdue')
   expect(screen.getByText('87.5% in time')).toBeTruthy()
+  expect(screen.getByRole('img', { name: '87.5% solved in time' })).toBeTruthy()
 })
 
 test('employees cannot open the dashboard', async () => {

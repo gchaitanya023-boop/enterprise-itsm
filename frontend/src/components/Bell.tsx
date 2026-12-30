@@ -77,7 +77,7 @@ export default function Bell() {
           setOpen(!open)
           if (!open) void load()
         }}
-        className="relative block rounded border border-line p-2.5 hover:bg-mist"
+        className="relative block rounded-full border border-line p-2.5 hover:bg-white"
       >
         <BellIcon size={18} aria-hidden="true" />
         {unread > 0 && (

@@ -24,7 +24,7 @@ export default function EditUserPage() {
   if (!data) return <LoadState error={error} retry={reload} />
   return (
     <div className="max-w-xl p-6 sm:p-10">
-      <h1 className="text-3xl break-words">Edit {data.user.full_name}</h1>
+      <h1 className="text-5xl break-words">Edit {data.user.full_name}</h1>
       <p className="mt-1 break-words text-muted">{data.user.email}</p>
       <DetailsForm key={data.user.id} {...data} />
       <PasswordForm key={`password-${data.user.id}`} user={data.user} />

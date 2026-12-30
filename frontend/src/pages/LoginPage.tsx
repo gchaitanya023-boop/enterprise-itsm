@@ -42,10 +42,10 @@ export default function LoginPage() {
 
   return (
     <main className="grid min-h-screen lg:grid-cols-2">
-      <div className="flex flex-col justify-center bg-white px-6 py-12 sm:px-16">
+      <div className="flex flex-col justify-center px-6 py-12 sm:px-16">
         <div className="w-full max-w-sm">
-          <p className="font-display text-lg font-semibold text-action">Enterprise ITSM</p>
-          <h1 className="mt-8 text-3xl">Sign in</h1>
+          <p className="text-lg font-semibold">Enterprise ITSM</p>
+          <h1 className="mt-8 text-6xl">Sign in</h1>
           <form onSubmit={(event) => void submit(event)} className="mt-6 space-y-5">
             <label className="block font-semibold">
               Work email
@@ -78,7 +78,7 @@ export default function LoginPage() {
             )}
             <button
               disabled={busy}
-              className="w-full rounded bg-action px-4 py-3 font-semibold text-white hover:bg-action-dark disabled:opacity-60"
+              className="w-full rounded-full bg-action px-4 py-3 font-semibold text-white hover:bg-action-dark disabled:opacity-60"
             >
               {busy ? 'Signing in…' : 'Sign in'}
             </button>
@@ -89,16 +89,13 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* A support ticket, with the notches of a torn-off stub. */}
-      <div className="hidden items-center justify-center bg-pine p-12 lg:flex">
-        <div className="relative w-full max-w-md -rotate-3 rounded-lg bg-tag text-ink">
-          <p className="px-10 pt-12 pb-10 font-display text-4xl leading-tight font-semibold">
-            Something not working? Tell IT, and follow it until it is fixed.
-          </p>
-          <div className="relative border-t-2 border-dashed border-pine px-10 py-7">
-            <span className="absolute -top-4 -left-4 size-8 rounded-full bg-pine" />
-            <span className="absolute -top-4 -right-4 size-8 rounded-full bg-pine" />
-            <p>For laptops, VPN, email, network, software and access.</p>
+      {/* The water circle again, half full, as the sign of the app. */}
+      <div className="hidden items-center justify-center p-12 lg:flex">
+        <div className="flex aspect-square w-full max-w-lg flex-col justify-end overflow-hidden rounded-full border-3 border-action">
+          <div className="flex h-3/5 flex-col items-center bg-action px-16 pt-12 text-center text-white">
+            <p className="text-4xl leading-tight font-light">
+              Something not working? Tell IT, and follow it until it is fixed.
+            </p>
           </div>
         </div>
       </div>

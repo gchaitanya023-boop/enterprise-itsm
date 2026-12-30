@@ -53,7 +53,7 @@ export default function IncidentPage() {
   return (
     <div className="max-w-6xl p-6 sm:p-10">
       <p className="text-muted">{incident.number}</p>
-      <h1 className="text-3xl break-words">{incident.title}</h1>
+      <h1 className="text-5xl break-words">{incident.title}</h1>
       <p className="mt-3 flex flex-wrap items-center gap-4">
         <PriorityBadge priority={incident.priority} />
         <StatusText status={incident.status} />
